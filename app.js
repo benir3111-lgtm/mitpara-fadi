@@ -627,18 +627,36 @@
     return new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = reject; document.head.append(s); });
   }
   function renderLogin() {
+    // כניסה עם סיסמה (נשארים מחוברים גם באפליקציה שבמסך הבית). קישור במייל רק בפעם הראשונה או כששוכחים
+    const lastEmail = localStorage.getItem(STORE_KEY + ':email') || '';
     root.innerHTML = `<div class="login"><form class="card" data-login>
-      <h1>${esc(BP.name)}</h1><p class="muted">נשלח לך קישור כניסה למייל. אין צורך בסיסמה.</p>
-      <div class="f"><label for="l-email">המייל שלך</label><input id="l-email" type="email" required dir="ltr" autocomplete="email"></div>
-      <button class="btn btn--primary" type="submit">שלחו לי קישור</button><p class="muted" data-login-note></p></form></div>`;
-    root.querySelector('[data-login]').addEventListener('submit', async e => {
+      <h1>${esc(BP.name)}</h1><p class="muted">נכנסים פעם אחת, והמערכת זוכרת אותך.</p>
+      <div class="f"><label for="l-email">המייל שלך</label><input id="l-email" type="email" required dir="ltr" autocomplete="username" value="${esc(lastEmail)}"></div>
+      <div class="f"><label for="l-pass">סיסמה</label><input id="l-pass" type="password" dir="ltr" autocomplete="current-password" minlength="6"></div>
+      <button class="btn btn--primary" type="submit">כניסה</button>
+      <p class="muted" data-login-note></p>
+      <p class="muted" style="margin:14px 0 6px;text-align:center">פעם ראשונה, או ששכחת סיסמה?</p><button class="btn btn--ghost" type="button" data-magic style="width:100%;white-space:normal;height:auto;min-height:48px">שלחו לי קישור כניסה למייל</button>
+      </form></div>`;
+    const form = root.querySelector('[data-login]');
+    const note = root.querySelector('[data-login-note]');
+    const email = () => root.querySelector('#l-email').value.trim().toLowerCase();
+    form.addEventListener('submit', async e => {
       e.preventDefault();
-      const email = root.querySelector('#l-email').value.trim();
-      const note = root.querySelector('[data-login-note]');
+      const pass = root.querySelector('#l-pass').value;
+      if (!email()) return;
+      if (!pass) { note.textContent = 'כתוב סיסמה, או לחץ למטה כדי לקבל קישור למייל.'; return; }
+      note.textContent = 'נכנס...';
+      localStorage.setItem(STORE_KEY + ':email', email());
+      const { error } = await sb.auth.signInWithPassword({ email: email(), password: pass });
+      note.textContent = error ? 'המייל או הסיסמה לא נכונים. אם עוד לא קבעת סיסמה, לחץ למטה לקבל קישור.' : '';
+    });
+    root.querySelector('[data-magic]').addEventListener('click', async () => {
+      if (!email()) { note.textContent = 'כתוב קודם את המייל שלך.'; return; }
+      localStorage.setItem(STORE_KEY + ':email', email());
       note.textContent = 'שולח...';
-      const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split('#')[0] } });
-      note.textContent = error ? 'לא הצלחנו לשלוח. בדקו את המייל ונסו שוב.' : 'שלחנו קישור. פתחו את המייל ולחצו עליו.';
-    }, { once: true });
+      const { error } = await sb.auth.signInWithOtp({ email: email(), options: { emailRedirectTo: location.href.split('#')[0] } });
+      note.textContent = error ? 'לא הצלחנו לשלוח. נסה שוב בעוד דקה.' : 'שלחנו קישור. אחרי שתיכנס, קבע סיסמה בהגדרות, ומאז תיכנס איתה.';
+    });
   }
   async function loadLive() {
     // באותו ענן יש גם מערכות אחרות: עובדים רק בעסק שמסומן למערכת הזו (settings.app)
@@ -686,7 +704,7 @@
     root.innerHTML = '<div class="login"><p class="muted">טוען...</p></div>';
     try {
       await loadScript(SUPABASE_JS);
-      sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
+      sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
       ({ data: { session } } = await sb.auth.getSession());
       if (!session) { renderLogin(); sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_IN' && s) location.reload(); }); return; }
       await loadLive();

@@ -128,6 +128,48 @@
     draw();
   }
 
+  // ---------- סיסמה: קובעים פעם אחת, ומאז נכנסים בלי קישור במייל ----------
+  const PW_FLAG = 'mitpara-fadi:pw-set';
+  function passwordCard() {
+    const h = LazyApp.helpers;
+    if (!h.live || !location.hash.startsWith('#/settings')) return;
+    const app = document.querySelector('#app .app');
+    if (!app || app.querySelector('[data-pw]')) return;
+    const box = document.createElement('section');
+    box.className = 'card set';
+    box.setAttribute('data-pw', '');
+    box.innerHTML = `<h3>סיסמה לכניסה</h3><p class="muted">קובעים סיסמה פעם אחת. מאז נכנסים עם המייל והסיסמה, בכל טלפון ומחשב, בלי לחכות לקישור.</p>
+      <form style="display:flex;gap:8px;margin-top:12px"><input type="text" autocomplete="username" value="${h.esc(h.session?.user?.email || '')}" hidden><input type="password" autocomplete="new-password" minlength="6" required dir="ltr" placeholder="לפחות 6 תווים" style="flex:1"><button class="btn btn--primary" type="submit">שמירה</button></form>`;
+    box.querySelector('form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const pw = e.target.querySelector('[type=password]');
+      const { error } = await h.sb.auth.updateUser({ password: pw.value });
+      if (error) { h.toast(/different|same/i.test(error.message) ? 'זו כבר הסיסמה שלך' : 'השמירה נכשלה. נסה סיסמה אחרת'); return; }
+      pw.value = '';
+      localStorage.setItem(PW_FLAG, '1');
+      document.querySelector('[data-pw-banner]')?.remove();
+      h.toast('הסיסמה נשמרה. מעכשיו נכנסים איתה');
+    });
+    app.prepend(box);
+    app.prepend(app.querySelector('.top'));
+  }
+  // בדף הבית: תזכורת לקבוע סיסמה, עד שקובעים
+  function passwordBanner() {
+    const h = LazyApp.helpers;
+    if (!h.live || localStorage.getItem(PW_FLAG)) return;
+    if (location.hash && location.hash !== '#/' && location.hash !== '#') return;
+    const app = document.querySelector('#app .app');
+    if (!app || app.querySelector('[data-pw-banner]')) return;
+    const b = document.createElement('a');
+    b.href = '#/settings';
+    b.className = 'card set';
+    b.setAttribute('data-pw-banner', '');
+    b.style.cssText = 'display:block;text-decoration:none;color:inherit;border:2px solid var(--accent)';
+    b.innerHTML = '<h3>קבע סיסמה, ותפסיק לקבל קישורים למייל</h3><p class="muted">לוקח 10 שניות. לחץ כאן.</p>';
+    const greet = app.querySelector('.greet');
+    greet ? greet.after(b) : app.prepend(b);
+  }
+
   // ---------- רענון: כשחוזרים למערכת, מושכים את מה שאחרים הוסיפו ----------
   let last = 0;
   async function sync() {
@@ -142,6 +184,6 @@
   document.addEventListener('input', e => { if (e.target.closest('form[data-form]')) refresh(); });
   document.addEventListener('change', e => { if (e.target.closest('form[data-form]')) refresh(); });
   window.addEventListener('hashchange', () => setTimeout(refresh, 0));
-  new MutationObserver(() => { const f = document.querySelector('form[data-form]'); if (f && !f.querySelector('[data-live-total]')) refresh(); teamCard(); })
+  new MutationObserver(() => { const f = document.querySelector('form[data-form]'); if (f && !f.querySelector('[data-live-total]')) refresh(); teamCard(); passwordCard(); passwordBanner(); })
     .observe(document.getElementById('app'), { childList: true });
 })();
