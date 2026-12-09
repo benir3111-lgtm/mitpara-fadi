@@ -113,8 +113,8 @@
         </section>
 
         <section class="card set"><h3>מידות (בס״מ)</h3>
-          <div class="win head"><span>חדר</span><span>גובה</span><span>רוחב</span><span>חצי</span></div>
-          ${d.rows.map((r, i) => `<div class="winbox"><div class="win"><input class="room" data-pad="room" data-i="${i}" value="${esc(r.room || '')}" placeholder="סלון" aria-label="חדר ${i + 1}">${numIn('h', r.h, 'גובה', i)}${numIn('w', r.w, 'רוחב', i)}
+          <div class="win head"><span>חדר</span><span>רוחב</span><span>גובה</span><span>חצי</span></div>
+          ${d.rows.map((r, i) => `<div class="winbox"><div class="win"><input class="room" data-pad="room" data-i="${i}" value="${esc(r.room || '')}" placeholder="סלון" aria-label="חדר ${i + 1}">${numIn('w', r.w, 'רוחב', i)}${numIn('h', r.h, 'גובה', i)}
             <div class="half"><button type="button" class="${r.half === 'כן' ? 'on' : ''}" data-pad-half="${i}" data-v="כן">כן</button><button type="button" class="${r.half === 'לא' ? 'on' : ''}" data-pad-half="${i}" data-v="לא">לא</button></div></div></div>`).join('')}
           ${d.rows.length < MAX_ROWS ? `<button type="button" class="btn btn--ghost btn--sm" style="margin-top:8px" data-pad-addrow>${h.icon('plus')}עוד חלון</button>` : ''}
         </section>
@@ -216,7 +216,7 @@
     if (d.pleat) L.push(`קפל: ${d.pleat}`);
     if (d.steif) L.push(`שטייף: ${d.steif}`);
     const rows = d.rows.filter(r => r.h || r.w || r.room);
-    if (rows.length) { L.push(''); rows.forEach((r, i) => L.push(`${i + 1}. ${r.room ? r.room + ': ' : ''}גובה ${r.h || '-'} · רוחב ${r.w || '-'}${r.half ? ` · חצי: ${r.half}` : ''}`)); }
+    if (rows.length) { L.push(''); rows.forEach((r, i) => L.push(`${i + 1}. ${r.room ? r.room + ': ' : ''}רוחב ${r.w || '-'} · גובה ${r.h || '-'}${r.half ? ` · חצי: ${r.half}` : ''}`)); }
     const pm = [d.p && `פי ${d.p}`, d.s && `סיכה ${d.s}`, d.m && `מכפלת ${d.m}`].filter(Boolean).join(' · ');
     if (pm) { L.push(''); L.push(pm); }
     if (d.qty) L.push(`כמות הבד: ${d.qty}`);
@@ -272,7 +272,7 @@
     const sp = parts.find(p => p.s === d.steif); if (sp) ring(sp.x + sp.w / 2, 288, sp.w / 2 + 6, 12);
 
     // טבלת המידות
-    F(17); T('חצי', 567, 330); T('גובה', 340, 330, 'center'); T('רוחב', 135, 330, 'center'); line(80, 567, 342, 1.5);
+    F(17); T('חצי', 567, 330); T('רוחב', 340, 330, 'center'); T('גובה', 135, 330, 'center'); line(80, 567, 342, 1.5);
     for (let i = 0; i < MAX_ROWS; i++) {
       const y = 392 + i * 44, r = d.rows[i] || {};
       // כמו בפנקס: "כן" מימין, "לא" משמאל
@@ -282,8 +282,8 @@
       if (r.half === 'כן') ring(557 - wKen / 2, y - 6, wKen / 2 + 6, 12);
       if (r.half === 'לא') ring(557 - wKen - wSl - wLo / 2, y - 6, wLo / 2 + 6, 12);
       if (r.room) { const keep = ctx.font; F(16, 600); ctx.fillStyle = BLUE; ctx.textAlign = 'right'; ctx.fillText(r.room, 500, y, 112); ctx.font = keep; }
-      F(15); T('h', 265, y, 'right'); line(278, 376, y + 3); fill(r.h, 278, 376, y + 3);
-      T('w', 72, y, 'right'); line(85, 183, y + 3); fill(r.w, 85, 183, y + 3);
+      F(15); T('w', 265, y, 'right'); line(278, 376, y + 3); fill(r.w, 278, 376, y + 3);
+      T('h', 72, y, 'right'); line(85, 183, y + 3); fill(r.h, 85, 183, y + 3);
     }
 
     // פי, סיכה, מכפלת
