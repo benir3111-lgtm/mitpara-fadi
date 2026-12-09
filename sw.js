@@ -1,6 +1,6 @@
 // שומר את קבצי המערכת בטלפון, כדי שהיא תיפתח מהר גם עם קליטה חלשה.
 // הנתונים עצמם תמיד מגיעים מהענן.
-const CACHE = 'mitpara-fadi-v13';
+const CACHE = 'mitpara-fadi-v14';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'blueprint.js', 'config.js', 'custom.js', 'pad.js', 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => {

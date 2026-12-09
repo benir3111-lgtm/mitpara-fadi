@@ -740,7 +740,10 @@
     root.innerHTML = '<div class="login"><p class="muted">טוען...</p></div>';
     try {
       await loadScript(SUPABASE_JS);
-      sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+      // הכניסה של המתפרה נשמרת בנפרד, כדי לא לגעת בכניסה של מערכת וי וילונות שבאותה כתובת
+      const SHARED = 'sb-' + new URL(CFG.supabaseUrl).hostname.split('.')[0] + '-auth-token';
+      try { const old = JSON.parse(localStorage.getItem(SHARED) || 'null'); if (old && old.user && old.user.is_anonymous) localStorage.removeItem(SHARED); } catch (e) {}
+      sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'mitpara-fadi-auth' } });
       ({ data: { session } } = await sb.auth.getSession());
       if (!session) {
         // בלי מסך כניסה: כל מכשיר מקבל כניסה אוטומטית (אנונימית), והענן פותח לו רק את המערכת הזו
