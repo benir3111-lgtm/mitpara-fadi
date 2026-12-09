@@ -13,6 +13,11 @@
   const STORE_KEY = 'lazy-app:' + BP.id;
   const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
   const root = document.getElementById('app');
+  // מה הגיע בכתובת מהקישור במייל (לפני שהספרייה של הענן מנקה אותה)
+  const LINK_HASH = location.hash || '';
+  const LINK_ERR = /error_code=|error=/.test(LINK_HASH) ? (/otp_expired|expired/.test(LINK_HASH) ? 'expired' : 'bad') : '';
+  if (/access_token=/.test(LINK_HASH)) sessionStorage.setItem('lazy-app:from-link', '1');
+  if (LINK_ERR) history.replaceState(null, '', location.pathname + location.search);
 
   const THEMES = {
     'clean-pro': { label: 'נקי ומקצועי', sw: ['#F4F5F7', '#FFFFFF', '#111827', '#2563EB'] },
@@ -634,7 +639,7 @@
       <div class="f"><label for="l-email">המייל שלך</label><input id="l-email" type="email" required dir="ltr" autocomplete="username" value="${esc(lastEmail)}"></div>
       <div class="f"><label for="l-pass">סיסמה</label><input id="l-pass" type="password" dir="ltr" autocomplete="current-password" minlength="6"></div>
       <button class="btn btn--primary" type="submit">כניסה</button>
-      <p class="muted" data-login-note></p>
+      <p class="muted" data-login-note style="font-weight:700">${LINK_ERR === 'expired' ? 'הקישור הזה כבר שומש או שפג תוקפו. כל קישור עובד פעם אחת. בקש קישור חדש למטה.' : LINK_ERR ? 'הקישור לא עבד. בקש קישור חדש למטה.' : ''}</p>
       <p class="muted" style="margin:14px 0 6px;text-align:center">פעם ראשונה, או ששכחת סיסמה?</p><button class="btn btn--ghost" type="button" data-magic style="width:100%;white-space:normal;height:auto;min-height:48px">שלחו לי קישור כניסה למייל</button>
       </form></div>`;
     const form = root.querySelector('[data-login]');
@@ -655,7 +660,9 @@
       localStorage.setItem(STORE_KEY + ':email', email());
       note.textContent = 'שולח...';
       const { error } = await sb.auth.signInWithOtp({ email: email(), options: { emailRedirectTo: location.href.split('#')[0] } });
-      note.textContent = error ? 'לא הצלחנו לשלוח. נסה שוב בעוד דקה.' : 'שלחנו קישור. אחרי שתיכנס, קבע סיסמה בהגדרות, ומאז תיכנס איתה.';
+      note.textContent = !error ? 'שלחנו קישור. לחץ על הקישור החדש ביותר במייל. מיד אחרי הכניסה תקבע סיסמה, ומאז תיכנס איתה.'
+        : (error.status === 429 || /rate|limit|seconds/i.test(error.message || '')) ? 'כבר נשלחו כמה קישורים בשעה האחרונה. נסה שוב בעוד כחצי שעה, או חפש במייל קישור שעוד לא לחצת עליו.'
+        : 'לא הצלחנו לשלוח. בדוק את המייל ונסה שוב.';
     });
   }
   async function loadLive() {

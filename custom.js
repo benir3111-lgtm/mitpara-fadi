@@ -157,6 +157,8 @@
   function passwordBanner() {
     const h = LazyApp.helpers;
     if (!h.live || localStorage.getItem(PW_FLAG)) return;
+    // נכנס עכשיו דרך הקישור במייל: ישר לקביעת סיסמה
+    if (sessionStorage.getItem('lazy-app:from-link')) { sessionStorage.removeItem('lazy-app:from-link'); location.hash = '#/settings'; return; }
     if (location.hash && location.hash !== '#/' && location.hash !== '#') return;
     const app = document.querySelector('#app .app');
     if (!app || app.querySelector('[data-pw-banner]')) return;
