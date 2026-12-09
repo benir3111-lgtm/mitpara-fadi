@@ -26,7 +26,12 @@
       { id: 'owner', label: 'פאדי (בעל המתפרה)', can: 'רואה ועורך הכל, כולל סכומים ותשלומים' }
     ],
 
-    extraNav: [{ view: 'balances', label: 'חשבונות', icon: 'wallet' }],
+    // התפריט למטה: שלושת החלקים של המתפרה. כל חלק הוא מסך עם הרשימות והחשבון שלו (custom.js)
+    nav: [
+      { view: 'clients', label: 'לקוחות', icon: 'users', tables: ['customers', 'sales'] },
+      { view: 'staff', label: 'עובדים', icon: 'wrench', tables: ['tailors', 'workers', 'sewing', 'hours'] },
+      { view: 'vendors', label: 'ספקים', icon: 'box', tables: ['suppliers', 'purchases'] }
+    ],
 
     tables: [
       // ---------- חלק 3: לקוחות ----------

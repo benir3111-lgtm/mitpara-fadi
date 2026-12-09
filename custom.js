@@ -16,32 +16,87 @@
     { title: 'אתה חייב לעובדים', table: 'hours', by: 'worker', people: 'workers', sign: 'out' }
   ];
 
+  // כמה פתוח מול כל אחד בקבוצה (לקוחות, ספקים, תופרים, עובדים)
+  function groupBlock(gr, h) {
+    const rows = id => h.rows[id] || [];
+    const per = {};
+    rows(gr.table).forEach(r => { const o = open(r); if (o > 0) per[r[gr.by]] = (per[r[gr.by]] || 0) + o; });
+    const people = rows(gr.people).map(p => ({ p, sum: per[p.id] || 0 })).sort((a, b) => b.sum - a.sum);
+    const total = people.reduce((a, x) => a + x.sum, 0);
+    const list = people.map(({ p, sum }) => `<a class="item" href="#/t/${gr.people}/${h.esc(p.id)}">
+        <span class="item__main"><b>${h.esc(p.name)}</b><small>${sum ? 'פתוח' : 'הכל סגור'}</small></span>
+        <b class="ltr" style="font-size:18px;${sum ? '' : 'opacity:.45'}">${h.money(sum) || '₪0'}</b></a>`).join('');
+    return { total, html: `<section class="section"><div class="section__head"><h2>${h.esc(gr.title)}</h2><b class="ltr">${h.money(total) || '₪0'}</b></div>
+      <div class="list">${list || `<div class="empty">עוד אין ${h.esc(T(gr.people).label)}</div>`}</div></section>` };
+  }
+  const monthName = () => new Date().toLocaleDateString('he-IL', { month: 'long' });
+
   LazyApp.view('balances', (params, h) => {
     const rows = id => h.rows[id] || [];
     const sumMonth = id => rows(id).filter(thisMonth).reduce((a, r) => a + num(r.total), 0);
     const sales = sumMonth('sales'), costs = sumMonth('purchases') + sumMonth('sewing') + sumMonth('hours');
     const profit = sales - costs;
-    const blocks = GROUPS.map(gr => {
-      const per = {};
-      rows(gr.table).forEach(r => { const o = open(r); if (o > 0) per[r[gr.by]] = (per[r[gr.by]] || 0) + o; });
-      const people = rows(gr.people).map(p => ({ p, sum: per[p.id] || 0 })).sort((a, b) => b.sum - a.sum);
-      const total = people.reduce((a, x) => a + x.sum, 0);
-      const list = people.map(({ p, sum }) => `<a class="item" href="#/t/${gr.people}/${h.esc(p.id)}">
-          <span class="item__main"><b>${h.esc(p.name)}</b><small>${sum ? 'פתוח' : 'הכל סגור'}</small></span>
-          <b class="ltr" style="font-size:18px;${sum ? '' : 'opacity:.45'}">${h.money(sum) || '₪0'}</b></a>`).join('');
-      return `<section class="section"><div class="section__head"><h2>${h.esc(gr.title)}</h2><b class="ltr">${h.money(total) || '₪0'}</b></div>
-        <div class="list">${list || `<div class="empty">עוד אין ${h.esc(T(gr.people).label)}</div>`}</div></section>`;
-    }).join('');
-    const monthName = new Date().toLocaleDateString('he-IL', { month: 'long' });
-    return `${h.top('חשבונות', 'מי חייב למי, ומה נשאר בכיס')}
+    const blocks = GROUPS.map(gr => groupBlock(gr, h).html).join('');
+    return `${h.top('חשבונות', 'מי חייב למי, ומה נשאר בכיס', '#/')}
       <div class="kpis">
-        <div class="kpi"><b class="ltr">${h.money(profit) || '₪0'}</b><span>רווח ב${h.esc(monthName)}</span></div>
-        <div class="kpi"><b class="ltr">${h.money(sales) || '₪0'}</b><span>מכירות ב${h.esc(monthName)}</span></div>
-        <div class="kpi"><b class="ltr">${h.money(costs) || '₪0'}</b><span>הוצאות ב${h.esc(monthName)}</span></div>
+        <div class="kpi"><b class="ltr">${h.money(profit) || '₪0'}</b><span>רווח ב${h.esc(monthName())}</span></div>
+        <div class="kpi"><b class="ltr">${h.money(sales) || '₪0'}</b><span>מכירות ב${h.esc(monthName())}</span></div>
+        <div class="kpi"><b class="ltr">${h.money(costs) || '₪0'}</b><span>הוצאות ב${h.esc(monthName())}</span></div>
       </div>
       <p class="muted" style="margin:6px 4px 0">רווח = מכירות, פחות קניות בד, תפירה ושעות עבודה של החודש.</p>
       ${blocks}`;
   });
+
+  // ---------- שלושת החלקים: לקוחות, עובדים, ספקים ----------
+  // כל חלק: מספרים של החודש, כפתורים להוספה מהירה, הרשימות, ומי חייב למי
+  function hub(h, o) {
+    const rows = id => h.rows[id] || [];
+    const sumMonth = id => rows(id).filter(thisMonth).reduce((a, r) => a + num(r.total), 0);
+    const tile = id => { const t = T(id); const n = rows(id).length; return `<a class="item" href="#/t/${id}">
+        <span class="item__av">${h.icon(t.icon || 'list')}</span>
+        <span class="item__main"><b>${h.esc(t.label)}</b><small>${n} ${h.esc(n === 1 ? t.item : t.label)}</small></span></a>`; };
+    const groups = o.groups.map(gr => groupBlock(gr, h));
+    const openTotal = groups.reduce((a, g) => a + g.total, 0);
+    return `${h.top(o.title, o.sub)}
+      <div class="kpis">
+        <div class="kpi"><b class="ltr">${h.money(o.month.reduce((a, id) => a + sumMonth(id), 0)) || '₪0'}</b><span>${h.esc(o.monthLabel)} ב${h.esc(monthName())}</span></div>
+        <div class="kpi"><b class="ltr">${h.money(openTotal) || '₪0'}</b><span>${h.esc(o.openLabel)}</span></div>
+      </div>
+      <div class="quick">${o.add.map(id => `<a class="chip-btn" href="#/t/${id}/new">${h.icon('plus')}${h.esc(T(id).item)}</a>`).join('')}</div>
+      <section class="section"><div class="section__head"><h2>הרשימות</h2></div><div class="list">${o.lists.map(tile).join('')}</div></section>
+      ${groups.map(g => g.html).join('')}
+      <a class="fab" href="#/t/${o.add[0]}/new">${h.icon('plus')}${h.esc(T(o.add[0]).item)} ${/ה$/.test(T(o.add[0]).item) ? 'חדשה' : 'חדש'}</a>`;
+  }
+  LazyApp.view('clients', (p, h) => hub(h, {
+    title: 'לקוחות', sub: 'מכירות ומי חייב לך',
+    month: ['sales'], monthLabel: 'מכירות', openLabel: 'לקוחות חייבים לך',
+    add: ['sales', 'customers'], lists: ['sales', 'customers'], groups: [GROUPS[0]]
+  }));
+  LazyApp.view('staff', (p, h) => hub(h, {
+    title: 'עובדים', sub: 'תופרים לפי מטר, עובדים לפי שעה',
+    month: ['sewing', 'hours'], monthLabel: 'תפירה ושעות', openLabel: 'אתה חייב להם',
+    add: ['sewing', 'hours', 'tailors', 'workers'], lists: ['sewing', 'hours', 'tailors', 'workers'], groups: [GROUPS[2], GROUPS[3]]
+  }));
+  LazyApp.view('vendors', (p, h) => hub(h, {
+    title: 'ספקים', sub: 'קניות בד ומה נשאר לשלם',
+    month: ['purchases'], monthLabel: 'קניות בד', openLabel: 'אתה חייב לספקים',
+    add: ['purchases', 'suppliers'], lists: ['purchases', 'suppliers'], groups: [GROUPS[1]]
+  }));
+
+  // בדף הבית: כניסה למסך החשבונות (רווח החודש ומי חייב למי)
+  function homeBalancesLink() {
+    if (location.hash && location.hash !== '#/' && location.hash !== '#') return;
+    const app = document.querySelector('#app .app');
+    if (!app || app.querySelector('[data-bal-link]')) return;
+    const a = document.createElement('a');
+    a.href = '#/x/balances';
+    a.className = 'card set';
+    a.setAttribute('data-bal-link', '');
+    a.style.cssText = 'display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit';
+    a.innerHTML = `${LazyApp.helpers.icon('wallet')}<span style="flex:1"><b style="font-size:18px">חשבונות ורווח החודש</b><br><small class="muted">מי חייב לך, למי אתה חייב, ומה נשאר בכיס</small></span>`;
+    const k = app.querySelector('.kpis');
+    k ? k.after(a) : app.append(a);
+  }
 
   // ---------- סה״כ חי בטופס ----------
   function formRow(form) {
@@ -186,6 +241,6 @@
   document.addEventListener('input', e => { if (e.target.closest('form[data-form]')) refresh(); });
   document.addEventListener('change', e => { if (e.target.closest('form[data-form]')) refresh(); });
   window.addEventListener('hashchange', () => setTimeout(refresh, 0));
-  new MutationObserver(() => { const f = document.querySelector('form[data-form]'); if (f && !f.querySelector('[data-live-total]')) refresh(); teamCard(); passwordCard(); passwordBanner(); })
+  new MutationObserver(() => { const f = document.querySelector('form[data-form]'); if (f && !f.querySelector('[data-live-total]')) refresh(); teamCard(); passwordCard(); passwordBanner(); homeBalancesLink(); })
     .observe(document.getElementById('app'), { childList: true });
 })();

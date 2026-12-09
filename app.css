@@ -205,6 +205,9 @@ h1, h2, h3 { font-family: var(--font-head); font-weight: var(--head-weight); lin
 }
 [data-theme="bold-dark"] .nav a span, [data-theme="soft-air"] .nav a span, [data-theme="photo-immersive"] .nav a span { display: none; }
 [data-theme="bold-dark"] .nav a, [data-theme="soft-air"] .nav a, [data-theme="photo-immersive"] .nav a { min-width: 52px; height: 52px; place-content: center; }
+/* המתפרה: שם מתחת לכל אייקון בתפריט התחתון */
+[data-theme="bold-dark"] .nav a { display: grid; place-items: center; align-content: center; gap: 2px; min-width: 56px; height: 58px; padding: 0 6px; }
+[data-theme="bold-dark"] .nav a span { display: block; font-size: 11.5px; font-weight: 700; line-height: 1; }
 [data-theme="soft-air"] .nav a.on { border-radius: 16px; }
 [data-theme="playful-blocks"] .nav a.on { padding-inline: 14px; }
 

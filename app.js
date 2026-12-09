@@ -247,8 +247,19 @@
   }
   const extraNav = () => (BP.extraNav || []).slice(0, 1);
   const navTables = () => BP.tables.slice(0, 3 - extraNav().length);
+  // תפריט מותאם (BP.nav): כל פריט הוא מסך מיוחד (view) או טבלה (table), ו-tables קובע מתי הוא מסומן
+  const navKey = n => 'nav-' + (n.view || n.table);
+  function navActive(parts) {
+    if (!BP.nav) return null;
+    const n = BP.nav.find(n => (parts[0] === 'x' && n.view === parts[1]) || (parts[0] === 't' && ((n.tables || []).includes(parts[1]) || n.table === parts[1])));
+    return n ? navKey(n) : null;
+  }
   function navHtml(active) {
-    const items = [{ href: '#/', icon: 'home', label: 'בית', key: 'home' }]
+    const items = BP.nav
+      ? [{ href: '#/', icon: 'home', label: 'בית', key: 'home' }]
+        .concat(BP.nav.map(n => ({ href: n.view ? `#/x/${n.view}` : `#/t/${n.table}`, icon: n.icon || 'list', label: n.label, key: navKey(n) })))
+        .concat([{ href: '#/settings', icon: 'settings', label: 'הגדרות', key: 'settings' }])
+      : [{ href: '#/', icon: 'home', label: 'בית', key: 'home' }]
       .concat(navTables().map(t => ({ href: `#/t/${t.id}`, icon: t.icon || 'list', label: t.label, key: t.id })))
       .concat(extraNav().map(n => ({ href: `#/x/${n.view}`, icon: n.icon || 'chart', label: n.label, key: 'x-' + n.view })))
       .concat(BP.tables.length > navTables().length ? [{ href: '#/more', icon: 'list', label: 'עוד', key: 'more' }] : [])
@@ -497,6 +508,7 @@
     } else if (parts[0] === 'settings') { active = 'settings'; html = views.settings(); }
     else if (parts[0] === 'more') { active = 'more'; html = views.more(); }
     else html = views.home();
+    active = navActive(parts) || active;
     const isForm = parts[2] === 'new' || parts[3] === 'edit';
     root.innerHTML = `<div class="app">${html}</div>${isForm ? '' : navHtml(active)}<div class="toast" role="status" aria-live="polite"><span></span><button hidden>ביטול</button></div>`;
     if (!PREVIEW) window.scrollTo(0, 0);
