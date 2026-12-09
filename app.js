@@ -467,7 +467,7 @@
       <section class="card set"><h3>נתונים</h3>
         ${hasSamples ? `<button class="btn btn--ghost" data-clear-samples>מחיקת נתוני הדוגמה ותחילת עבודה</button>` : '<p class="muted">אין נתוני דוגמה. כל מה שכאן שלך.</p>'}
         <a class="btn btn--ghost" href="blueprint.html">${icon('structure')}מבנה המערכת</a>
-        ${LIVE ? `<p class="muted">מחובר בתור <span class="ltr">${esc(session?.user?.email || '')}</span></p><button class="btn btn--danger" data-logout>יציאה</button>` : `<p class="demo-note"><b>מצב הדגמה.</b> הנתונים נשמרים רק בדפדפן הזה. אחרי חיבור לענן המערכת עובדת מכל מכשיר, ועם הצוות.</p>`}
+        ${LIVE && session?.user?.is_anonymous ? '' : LIVE ? `<p class="muted">מחובר בתור <span class="ltr">${esc(session?.user?.email || '')}</span></p><button class="btn btn--danger" data-logout>יציאה</button>` : `<p class="demo-note"><b>מצב הדגמה.</b> הנתונים נשמרים רק בדפדפן הזה. אחרי חיבור לענן המערכת עובדת מכל מכשיר, ועם הצוות.</p>`}
       </section>
       <section class="card set"><h3>להוספה למסך הבית</h3>
         <p class="muted">באייפון: כפתור השיתוף ואז "הוספה למסך הבית". באנדרואיד: התפריט של Chrome ואז "התקנת אפליקציה".</p>
@@ -693,6 +693,13 @@
     let { data: mem, error: e1 } = await q();
     if (e1) throw e1;
     let pick = (mem || []).filter(m => m.workspace && (m.workspace.settings || {}).app === BP.id);
+    if (!pick.length && session?.user?.is_anonymous) {
+      // כניסה אוטומטית: העסק פתוח לכולם, בלי רשימת צוות
+      const { data: wss, error: e3 } = await sb.from('workspaces').select('id, name, settings');
+      if (e3) throw e3;
+      pick = (wss || []).filter(w => (w.settings || {}).app === BP.id).map(w => ({ role: 'member', workspace: w }));
+      if (!pick.length) throw new Error('המערכת עוד לא נפתחה לכניסה בלי סיסמה.');
+    }
     if (!pick.length) {
       const { data: newId, error } = await sb.rpc('create_workspace', { p_name: BP.name });
       if (error) throw error;
@@ -735,7 +742,12 @@
       await loadScript(SUPABASE_JS);
       sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
       ({ data: { session } } = await sb.auth.getSession());
-      if (!session) { renderLogin(); sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_IN' && s) location.reload(); }); return; }
+      if (!session) {
+        // בלי מסך כניסה: כל מכשיר מקבל כניסה אוטומטית (אנונימית), והענן פותח לו רק את המערכת הזו
+        const { data, error } = await sb.auth.signInAnonymously();
+        if (error) { renderLogin(); sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_IN' && s) location.reload(); }); return; }
+        session = data.session;
+      }
       await loadLive();
       applyTheme();
       render();

@@ -234,7 +234,7 @@
   // ---------- צוות (רק בענן): מי עוד נכנס למערכת ----------
   async function teamCard() {
     const h = LazyApp.helpers;
-    if (!h.live || !location.hash.startsWith('#/settings')) return;
+    if (!h.live || h.session?.user?.is_anonymous || !location.hash.startsWith('#/settings')) return;
     const app = document.querySelector('#app .app');
     if (!app || app.querySelector('[data-team]')) return;
     const box = document.createElement('section');
@@ -268,7 +268,7 @@
   const PW_FLAG = 'mitpara-fadi:pw-set';
   function passwordCard() {
     const h = LazyApp.helpers;
-    if (!h.live || !location.hash.startsWith('#/settings')) return;
+    if (!h.live || h.session?.user?.is_anonymous || !location.hash.startsWith('#/settings')) return;
     const app = document.querySelector('#app .app');
     if (!app || app.querySelector('[data-pw]')) return;
     const box = document.createElement('section');
@@ -292,7 +292,7 @@
   // בדף הבית: תזכורת לקבוע סיסמה, עד שקובעים
   function passwordBanner() {
     const h = LazyApp.helpers;
-    if (!h.live || localStorage.getItem(PW_FLAG)) return;
+    if (!h.live || h.session?.user?.is_anonymous || localStorage.getItem(PW_FLAG)) return;
     // נכנס עכשיו דרך הקישור במייל: ישר לקביעת סיסמה
     if (sessionStorage.getItem('lazy-app:from-link')) { sessionStorage.removeItem('lazy-app:from-link'); location.hash = '#/settings'; return; }
     if (location.hash && location.hash !== '#/' && location.hash !== '#') return;
