@@ -126,6 +126,7 @@
         }
       },
       {
+        contact: true,
         id: 'customers', label: 'לקוחות', item: 'לקוח', gender: 'm', icon: 'users',
         title: 'name', subtitle: 'phone',
         fields: [
@@ -137,6 +138,7 @@
         ]
       },
       {
+        contact: true,
         id: 'tailors', label: 'תופרים', item: 'תופר', gender: 'm', icon: 'users',
         title: 'name', subtitle: 'phone',
         fields: [
@@ -147,6 +149,7 @@
         ]
       },
       {
+        contact: true,
         id: 'workers', label: 'עובדים', item: 'עובד', gender: 'm', icon: 'users',
         title: 'name', subtitle: 'phone',
         fields: [
@@ -157,6 +160,7 @@
         ]
       },
       {
+        contact: true,
         id: 'suppliers', label: 'ספקים', item: 'ספק', gender: 'm', icon: 'box',
         title: 'name', subtitle: 'phone',
         fields: [

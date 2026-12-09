@@ -231,11 +231,21 @@
     const av = photoF && r[photoF.id] ? `<img src="${esc(r[photoF.id])}" alt="">` : esc(initials(titleOf(t, r)));
     const when = df && r[df.id] ? display(t, df, r[df.id]) : '';
     const late = df && r[df.id] && dayDiff(r[df.id]) < 0 && sf && !isDone(sf, r[sf.id]);
-    return `<a class="item" href="#/t/${t.id}/${esc(r.id)}">
+    const html = `<a class="item" href="#/t/${t.id}/${esc(r.id)}">
       ${compact ? '' : `<span class="item__av">${av}</span>`}
       <span class="item__main"><b>${esc(titleOf(t, r))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${compact && when ? `<small>${esc(when)}</small>` : ''}</span>
       <span class="item__end">${!compact && sf ? statusChip(sf, r[sf.id]) : ''}${!compact && t.status2 && r[t.status2] ? statusChip(F(t, t.status2), r[t.status2]) : ''}${mf && r[mf.id] ? `<span class="money ltr">${esc(money(r[mf.id]))}</span>` : ''}${!compact && when ? `<small style="${late ? 'color:var(--c-red)' : ''}">${esc(when)}</small>` : ''}</span>
     </a>`;
+    return (t.contact && !compact) ? contactRow(t, r, html) : html;
+  }
+  // ברשימות של אנשי קשר: חיוג ווואטסאפ ישר מהרשימה, או "+ טלפון" כשאין מספר
+  function contactRow(t, r, html) {
+    const pf = t.fields.find(f => f.type === 'phone');
+    const ph = pf && r[pf.id];
+    const btns = ph
+      ? `<a class="icon-btn contact-btn" href="tel:+${intl(ph)}" aria-label="חיוג ל${esc(titleOf(t, r))}">${icon('phone')}</a><a class="icon-btn contact-btn contact-btn--wa" href="https://wa.me/${intl(ph)}" target="_blank" rel="noopener" aria-label="וואטסאפ ל${esc(titleOf(t, r))}">${icon('chat')}</a>`
+      : `<a class="chip-btn contact-add" href="#/t/${t.id}/${esc(r.id)}/edit">${icon('plus')}טלפון</a>`;
+    return `<div class="item-row">${html}<div class="item-row__btns">${btns}</div></div>`;
   }
 
   // ---------- ניווט ----------
@@ -478,7 +488,7 @@
     get ws() { return ws; },
     get session() { return session; },
     async reload() { if (LIVE && !PREVIEW && ws) { await loadLive(); applyTheme(); } },
-    table: T, field: F, display, money, relDay, esc, icon, itemHtml,
+    table: T, field: F, display, money, relDay, esc, icon, itemHtml, contactRow,
     top: (title, sub, back) => topHtml(title, sub, back),
     save: (tableId, row) => api.save(tableId, row),
     remove: (tableId, id) => api.remove(tableId, id),

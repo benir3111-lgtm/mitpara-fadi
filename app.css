@@ -396,3 +396,11 @@ h1, h2, h3 { font-family: var(--font-head); font-weight: var(--head-weight); lin
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* המתפרה: חיוג ווואטסאפ ליד כל איש קשר ברשימה */
+.item-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.item-row > .item { flex: 1; min-width: 0; }
+.item-row__btns { display: flex; gap: 8px; flex: none; }
+.contact-btn { width: 48px; height: 48px; color: var(--accent); }
+.contact-btn--wa { color: #25D366; }
+.contact-add { height: 48px; white-space: nowrap; }

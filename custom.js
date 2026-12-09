@@ -23,9 +23,9 @@
     rows(gr.table).forEach(r => { const o = open(r); if (o > 0) per[r[gr.by]] = (per[r[gr.by]] || 0) + o; });
     const people = rows(gr.people).map(p => ({ p, sum: per[p.id] || 0 })).sort((a, b) => b.sum - a.sum);
     const total = people.reduce((a, x) => a + x.sum, 0);
-    const list = people.map(({ p, sum }) => `<a class="item" href="#/t/${gr.people}/${h.esc(p.id)}">
+    const list = people.map(({ p, sum }) => h.contactRow(T(gr.people), p, `<a class="item" href="#/t/${gr.people}/${h.esc(p.id)}">
         <span class="item__main"><b>${h.esc(p.name)}</b><small>${sum ? 'פתוח' : 'הכל סגור'}</small></span>
-        <b class="ltr" style="font-size:18px;${sum ? '' : 'opacity:.45'}">${h.money(sum) || '₪0'}</b></a>`).join('');
+        <b class="ltr" style="font-size:18px;${sum ? '' : 'opacity:.45'}">${h.money(sum) || '₪0'}</b></a>`)).join('');
     return { total, html: `<section class="section"><div class="section__head"><h2>${h.esc(gr.title)}</h2><b class="ltr">${h.money(total) || '₪0'}</b></div>
       <div class="list">${list || `<div class="empty">עוד אין ${h.esc(T(gr.people).label)}</div>`}</div></section>` };
   }
