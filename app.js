@@ -9,7 +9,8 @@
   const CFG = window.APP_CONFIG || {};
   const LIVE = Boolean(CFG.supabaseUrl && CFG.supabaseKey);
   const Q = new URLSearchParams(location.search);
-  const PREVIEW = Q.has('preview');
+  // באתר שבאוויר אין מצב הדגמה: תמיד עובדים מול הענן, כדי שכולם יראו את אותם נתונים
+  const PREVIEW = Q.has('preview') && !/github\.io$/.test(location.hostname);
   const STORE_KEY = 'lazy-app:' + BP.id;
   const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
   const root = document.getElementById('app');
@@ -727,6 +728,50 @@
     if (rows.length) { const { error } = await sb.from('records').insert(rows); if (error) throw error; }
   }
 
+  // נתונים שהוכנסו בטלפון במצב הדגמה (לפני החיבור לענן) עוברים לענן פעם אחת, כדי שכולם יראו אותם
+  async function migrateLocal() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { /* ריק */ }
+    if (!s || !s.rows) return;
+    const own = r => r && !r._sample;
+    const isPeople = t => !t.fields.some(f => f.type === 'relation');
+    const idMap = {};
+    let moved = 0;
+    const strip = r => { const c = { ...r }; delete c._sample; delete c.created_at; delete c.updated_at; return c; };
+    // קודם אנשים (לקוחות, ספקים, תופרים, עובדים): לפי השם
+    for (const t of BP.tables.filter(isPeople)) {
+      for (const r of s.rows[t.id] || []) {
+        const name = String(r.name || '').trim();
+        const cloud = name && (DB.rows[t.id] || []).find(x => String(x.name || '').trim() === name);
+        if (cloud) {
+          idMap[r.id] = cloud.id;
+          if (own(r)) {
+            const add = {};
+            for (const f of t.fields) if (r[f.id] != null && r[f.id] !== '' && (cloud[f.id] == null || cloud[f.id] === '')) add[f.id] = r[f.id];
+            if (Object.keys(add).length) { await api.save(t.id, { ...cloud, ...add }); moved++; }
+          }
+        } else if (own(r) && name) {
+          const row = { ...strip(r), id: uid() };
+          idMap[r.id] = row.id;
+          await api.save(t.id, row); moved++;
+        }
+      }
+    }
+    // אחר כך כל השאר (מכירות, תפירה, קניות, שעות, דפי פנקס), עם הקישורים לאנשים בענן
+    for (const tid of Object.keys(s.rows)) {
+      const t = BP.tables.find(x => x.id === tid);
+      if (t && isPeople(t)) continue;
+      for (const r of (s.rows[tid] || []).filter(own)) {
+        const row = { ...strip(r), id: uid() };
+        for (const k of Object.keys(row)) if (typeof row[k] === 'string' && idMap[row[k]]) row[k] = idMap[row[k]];
+        await api.save(tid, row); moved++;
+      }
+    }
+    localStorage.setItem(STORE_KEY + ':moved', localStorage.getItem(STORE_KEY));
+    localStorage.removeItem(STORE_KEY);
+    if (moved) setTimeout(() => toast(`${moved} רשומות מהטלפון הזה הועברו לענן. עכשיו כולם רואים אותן.`), 500);
+  }
+
   // ---------- הפעלה ----------
   async function start() {
     if (!LIVE || PREVIEW) {
@@ -752,6 +797,7 @@
         session = data.session;
       }
       await loadLive();
+      await migrateLocal();
       applyTheme();
       render();
       window.addEventListener('hashchange', render);
