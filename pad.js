@@ -22,6 +22,13 @@
   const fmtDate = v => { const d = new Date(v); return v && !isNaN(d) ? d.toLocaleDateString('he-IL') : ''; };
   const fabrics = () => [...new Set((h.rows.purchases || []).map(p => (p.fabric || '').trim()).filter(Boolean))];
   const waNum = p => { let n = String(p || '').replace(/\D/g, ''); if (!n) return ''; if (n.startsWith('972')) return n; if (n.startsWith('0')) n = n.slice(1); return '972' + n; };
+  // מצב העבודה של כל דף
+  const STAGES = [{ v: 'נכנס לעבודה', c: 'var(--c-blue)' }, { v: 'בעבודה', c: 'var(--c-yellow)' }, { v: 'מוכן', c: 'var(--c-green)' }];
+  const stageOf = d => STAGES.find(x => x.v === d.stage) || STAGES[0];
+  // כמות הבד: סך הרוחב של כל החלונות × הפי, במטרים (מעוגל למעלה לעשירית)
+  const calcQty = d => { const p = parseFloat(d.p); const w = (d.rows || []).reduce((t, r) => t + (parseFloat(r.w) || 0), 0); return p > 0 && w > 0 ? String(Math.ceil(w * p / 10) / 10) : ''; };
+  const qtyHint = d => { const q = calcQty(d); return q ? `חישוב: סך הרוחב ${(d.rows || []).reduce((t, r) => t + (parseFloat(r.w) || 0), 0)} ס״מ × פי ${esc(d.p)} = ${q} מטר` : 'ממלאים רוחב ופי, והכמות מחושבת לבד'; };
+  const qtyTxt = q => /^[\d.]+$/.test(String(q || '').trim()) ? `${String(q).trim()} מטר` : (q || '');
   const metersOf = q => { const m = String(q || '').match(/[\d.]+/); return m ? m[0] : ''; };
 
   // ---------- אייקונים של סוגי הקפל, כמו בפנקס ----------
@@ -36,7 +43,7 @@
       : '<svg viewBox="0 0 60 30" width="54" height="27" fill="none" stroke="currentColor" stroke-width="3"><path d="M2 26h14V4h28v22h14"/></svg>';
   // ---------- המצב של הדף שבעריכה ----------
   let draft = null, draftKey = '';
-  const blank = cid => ({ id: uuid(), customerId: cid, num: String(nextNum(cid)), date: today(), extra: '', pleat: '', steif: '', rows: [{ room: '', half: '', h: '', w: '' }], p: '', s: '', m: '', qty: '', fabricType: '', sentAt: '' });
+  const blank = cid => ({ id: uuid(), customerId: cid, num: String(nextNum(cid)), date: today(), extra: '', pleat: '', steif: '', rows: [{ room: '', half: '', h: '', w: '' }], p: '', s: '', m: '', qty: '', qtyAuto: true, fabricType: '', stage: 'נכנס לעבודה', sentAt: '' });
 
   // ---------- המסכים ----------
   const padView = params => {
@@ -61,7 +68,7 @@
         <div class="list">${list.length ? list.map(p => `<div class="item-row"><a class="item" href="#/x/pad?c=${esc(cid)}&id=${esc(p.id)}">
           <span class="item__av" style="font-size:14px;font-weight:800">${esc(p.num)}</span>
           <span class="item__main"><b>דף מס׳ ${esc(p.num)}</b><small>${esc(fmtDate(p.date))}${p.fabricType ? ' · ' + esc(p.fabricType) : ''}${p.rows ? ' · ' + p.rows.filter(r => r.h || r.w).length + ' חלונות' : ''}</small></span>
-          <span class="item__end"><small style="${p.sentAt ? 'color:var(--c-green)' : 'color:var(--muted)'}">${p.sentAt ? 'נשלח' : 'נשמר'}</small></span></a>
+          <span class="item__end"><small style="color:${stageOf(p).c};font-weight:800">${stageOf(p).v}</small>${p.sentAt ? '<small style="color:var(--muted)">נשלח</small>' : ''}</span></a>
           <div class="item-row__btns"><button type="button" class="icon-btn contact-btn" data-pad-rm="${esc(p.id)}" aria-label="מחיקת דף ${esc(p.num)}" style="color:var(--muted)">${h.icon('trash')}</button></div></div>`).join('')
           : `<div class="empty"><b>הפנקס ריק</b>לוחצים על "דף חדש" כדי למלא את הדף הראשון של ${esc(custName(cid))}.</div>`}</div></section>
       <div style="height:120px"></div>`;
@@ -83,6 +90,9 @@
         .fp .opts{display:flex;gap:8px;flex-wrap:wrap}
         .fp .pleat{flex:1;flex-direction:column;height:auto;padding:10px 6px;gap:4px;border-radius:14px;flex:1 1 calc(33% - 8px);min-width:0}
         .fp .steif{flex:1 1 0;min-width:0;justify-content:center;height:48px;font-size:18px}
+        .fp .stage{flex:1 1 0;min-width:0;justify-content:center;height:48px;font-size:15px;padding:0 6px;white-space:nowrap}
+        .fp .stage.on{background:var(--sc);border-color:var(--sc);color:#fff}
+        .fp .qhint{display:block;margin-top:6px;font-size:14px;color:var(--muted)}
         .fp .win{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) 72px;gap:6px;align-items:center}
         .fp .winbox{padding:6px 0}
                                 .fp .room{width:100%;min-width:0;min-height:52px;padding:6px 8px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);font:inherit;font-size:15px}
@@ -106,6 +116,10 @@
           <div class="f" style="margin:12px 0 0"><label for="pad-x">הערה (לא חובה)</label><input id="pad-x" data-pad="extra" value="${esc(d.extra)}" placeholder="למשל: דחוף, להתקנה ביום ה׳"></div>
         </section>
 
+        <section class="card set"><h3>מצב העבודה</h3>
+          <div class="opts">${STAGES.map(x => chip('stage', x.v, x.v, stageOf(d).v === x.v, 'stage').replace('<button ', `<button style="--sc:${x.c}" `)).join('')}</div>
+        </section>
+
         <section class="card set"><h3>סוג הקפל</h3>
           <div class="opts">${PLEATS.map(p => chip('pleat', p.v, pleatSvg(p.v) + `<span>${p.label}</span>`, d.pleat === p.v, 'pleat')).join('')}</div>
           <h3 style="margin-top:18px">שטייף</h3>
@@ -126,9 +140,10 @@
             <div><label class="l">מכפלת</label>${numIn('m', d.m)}</div>
           </div>
           <div class="two" style="margin-top:14px">
-            <div class="f"><label for="pad-q">כמות הבד</label><input id="pad-q" data-pad="qty" value="${esc(d.qty)}" placeholder="למשל: 12 מטר"></div>
+            <div class="f"><label for="pad-q">כמות הבד (מטר)</label><input id="pad-q" data-pad="qty" inputmode="decimal" value="${esc(d.qty)}" placeholder="מטר"></div>
             <div class="f"><label for="pad-t">סוג הבד</label><input id="pad-t" data-pad="fabricType" list="pad-fabs" value="${esc(d.fabricType)}" placeholder="למשל: פשתן" autocomplete="off"><datalist id="pad-fabs">${fabrics().map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
           </div>
+          <small class="qhint" data-pad-qhint>${qtyHint(d)}</small>
         </section>
 
         <div class="actions">
@@ -152,6 +167,12 @@
     if (!el) return;
     if (el.dataset.i != null) draft.rows[+el.dataset.i][el.dataset.pad] = el.value;
     else draft[el.dataset.pad] = el.value;
+    if (el.dataset.pad === 'qty') draft.qtyAuto = !el.value.trim();
+    if (['w', 'p'].includes(el.dataset.pad)) {
+      const q = calcQty(draft);
+      if (draft.qtyAuto !== false || !String(draft.qty || '').trim()) { draft.qty = q; draft.qtyAuto = true; const qi = app.querySelector('#pad-q'); if (qi) qi.value = q; }
+      const hint = app.querySelector('[data-pad-qhint]'); if (hint) hint.textContent = qtyHint(draft);
+    }
   });
   app.addEventListener('click', async e => {
     const rm = e.target.closest('[data-pad-rm]');
@@ -219,7 +240,8 @@
     if (rows.length) { L.push(''); rows.forEach((r, i) => L.push(`${i + 1}. ${r.room ? r.room + ': ' : ''}רוחב ${r.w || '-'} · גובה ${r.h || '-'}${r.half ? ` · חצי: ${r.half}` : ''}`)); }
     const pm = [d.p && `פי ${d.p}`, d.s && `סיכה ${d.s}`, d.m && `מכפלת ${d.m}`].filter(Boolean).join(' · ');
     if (pm) { L.push(''); L.push(pm); }
-    if (d.qty) L.push(`כמות הבד: ${d.qty}`);
+    if (d.qty) L.push(`כמות הבד: ${qtyTxt(d.qty)}`);
+    L.push(`מצב: ${stageOf(d).v}`);
     if (d.fabricType) L.push(`סוג הבד: ${d.fabricType}`);
     return L.join('\n');
   }
@@ -293,7 +315,7 @@
     T('m', 78, 760, 'right'); line(88, 178, 762); fill(d.m, 88, 178, 762);
 
     // הבד
-    F(17); T('כמות הבד', 592, 800); line(48, 502, 804); fill(d.qty, 48, 502, 804);
+    F(17); T('כמות הבד', 592, 800); line(48, 502, 804); fill(qtyTxt(d.qty), 48, 502, 804);
     T('סוג הבד', 592, 836); line(48, 515, 840); fill(d.fabricType, 48, 515, 840);
     return cv;
   }
