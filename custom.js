@@ -83,6 +83,87 @@
     add: ['purchases', 'suppliers'], lists: ['purchases', 'suppliers'], groups: [GROUPS[1]]
   }));
 
+  // ---------- חשבון ללקוח בוואטסאפ ----------
+  const nis = n => '₪' + Math.round(num(n)).toLocaleString('he-IL');
+  const dateTxt = d => d ? new Date(d).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+  const waNum = p => { let d = String(p || '').replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('972')) return d; if (d.startsWith('0')) d = d.slice(1); return '972' + d; };
+  const bizName = () => (LazyApp.helpers.settings.name || BP.name);
+  // מה עוד פתוח במכירה
+  const remain = r => open(r);
+  function saleLines(r) {
+    const m = num(r.meters), L = [];
+    if (num(r.fabricPrice)) L.push(`בד: ${m} מ׳ × ${nis(r.fabricPrice)} = ${nis(m * num(r.fabricPrice))}`);
+    if (num(r.sewPrice)) L.push(`תפירה: ${m} מ׳ × ${nis(r.sewPrice)} = ${nis(m * num(r.sewPrice))}`);
+    if (r.lining && num(r.liningPrice)) L.push(`ביטנה: ${m} מ׳ × ${nis(r.liningPrice)} = ${nis(m * num(r.liningPrice))}`);
+    return L;
+  }
+  function saleText(r, cust) {
+    const paid = r.status === 'שולם' ? num(r.total) : r.status === 'שולם חלקית' ? num(r.paid) : 0;
+    return [
+      `*${bizName()} – חשבון*`,
+      `לקוח: ${cust.name || ''}`,
+      `תאריך: ${dateTxt(r.date)}`,
+      r.desc ? `עבודה: ${r.desc}` : '',
+      '',
+      ...saleLines(r),
+      '',
+      `*סה״כ: ${nis(r.total)}*`,
+      paid ? `שולם: ${nis(paid)}` : '',
+      `*נשאר לתשלום: ${nis(remain(r))}*`,
+      '',
+      'תודה!'
+    ].filter((x, i, a) => x !== '' || (a[i - 1] !== '' && i > 0)).join('\n');
+  }
+  function customerText(c, sales) {
+    const openSales = sales.filter(r => remain(r) > 0).sort((a, b) => new Date(a.date) - new Date(b.date));
+    const total = openSales.reduce((a, r) => a + remain(r), 0);
+    return [
+      `*${bizName()} – חשבון מסכם*`,
+      `לקוח: ${c.name || ''}`,
+      `נכון ל-${dateTxt(new Date())}`,
+      '',
+      ...openSales.map(r => `• ${dateTxt(r.date)}${r.desc ? ' – ' + r.desc : ''}: ${num(r.meters)} מ׳, ${nis(r.total)}${r.status === 'שולם חלקית' ? ` (נשאר ${nis(remain(r))})` : ''}`),
+      '',
+      `*סה״כ לתשלום: ${nis(total)}*`,
+      '',
+      'תודה!'
+    ].join('\n');
+  }
+  function waButton(label, phone, text, sub) {
+    const a = document.createElement('a');
+    a.className = 'action action--wa';
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.href = `https://wa.me/${waNum(phone)}?text=${encodeURIComponent(text)}`;
+    a.innerHTML = `${LazyApp.helpers.icon('chat')}${LazyApp.helpers.esc(label)}`;
+    if (sub) a.title = sub;
+    return a;
+  }
+  function billButtons() {
+    const h = LazyApp.helpers;
+    const m = location.hash.match(/^#\/t\/(sales|customers)\/([^/?]+)$/);
+    if (!m) return;
+    const app = document.querySelector('#app .app');
+    const actions = app && app.querySelector('.actions');
+    if (!actions || actions.querySelector('[data-bill]')) return;
+    const custs = h.rows.customers || [];
+    let btn;
+    if (m[1] === 'sales') {
+      const r = (h.rows.sales || []).find(x => x.id === m[2]);
+      if (!r) return;
+      const c = custs.find(x => x.id === r.customer) || {};
+      btn = waButton('חשבון בוואטסאפ', c.phone, saleText(r, c));
+    } else {
+      const c = custs.find(x => x.id === m[2]);
+      if (!c) return;
+      const sales = (h.rows.sales || []).filter(x => x.customer === c.id);
+      if (!sales.some(r => remain(r) > 0)) return;
+      btn = waButton('חשבון מסכם', c.phone, customerText(c, sales));
+    }
+    btn.setAttribute('data-bill', '');
+    actions.prepend(btn);
+  }
+
   // בדף הבית: כניסה למסך החשבונות (רווח החודש ומי חייב למי)
   function homeBalancesLink() {
     if (location.hash && location.hash !== '#/' && location.hash !== '#') return;
@@ -241,6 +322,9 @@
   document.addEventListener('input', e => { if (e.target.closest('form[data-form]')) refresh(); });
   document.addEventListener('change', e => { if (e.target.closest('form[data-form]')) refresh(); });
   window.addEventListener('hashchange', () => setTimeout(refresh, 0));
-  new MutationObserver(() => { const f = document.querySelector('form[data-form]'); if (f && !f.querySelector('[data-live-total]')) refresh(); teamCard(); passwordCard(); passwordBanner(); homeBalancesLink(); })
+  const decorate = () => { const f = document.querySelector('form[data-form]'); if (f && !f.querySelector('[data-live-total]')) refresh(); teamCard(); passwordCard(); passwordBanner(); homeBalancesLink(); billButtons(); };
+  setTimeout(decorate, 0);
+  window.addEventListener('hashchange', () => setTimeout(decorate, 0));
+  new MutationObserver(decorate)
     .observe(document.getElementById('app'), { childList: true });
 })();
