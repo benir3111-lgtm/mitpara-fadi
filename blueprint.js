@@ -201,9 +201,11 @@
         { id: 'c1', name: 'בני', sewPrice: 25, liningPrice: 15 },
         { id: 'c2', name: 'אפריים', sewPrice: 25, liningPrice: 15 },
         { id: 'c3', name: 'וילטופ', sewPrice: 22, liningPrice: 14 },
-        { id: 'c4', name: 'ניסים בורדה', sewPrice: 24, liningPrice: 15 },
+        { id: 'c4', name: 'ניסים', sewPrice: 24, liningPrice: 15 },
+        { id: 'c7', name: 'בורדה', sewPrice: 24, liningPrice: 15 },
         { id: 'c5', name: 'מריניס', sewPrice: 22, liningPrice: 14 },
-        { id: 'c6', name: 'יקיר משי', sewPrice: 25, liningPrice: 15 }
+        { id: 'c6', name: 'יקיר', sewPrice: 25, liningPrice: 15 },
+        { id: 'c8', name: 'משי', sewPrice: 25, liningPrice: 15 }
       ],
       purchases: [
         { id: 'p1', supplier: 's1', fabric: 'קטיפה אפורה', date: '-1d', unit: 'מטר', qty: 60, price: 48, status: 'לא שולם' },
@@ -217,8 +219,8 @@
         { id: 'j1', tailor: 't1', desc: 'וילונות לסלון – בני', date: '-1d', meters: 24, status: 'לא שולם' },
         { id: 'j2', tailor: 't2', desc: 'וילונות לחדרי שינה – וילטופ', date: '-2d', meters: 36, status: 'לא שולם' },
         { id: 'j3', tailor: 't3', desc: 'בלאקאאוט – מריניס', date: '-4d', meters: 30, status: 'שולם חלקית', paid: 150 },
-        { id: 'j4', tailor: 't4', desc: 'וואל – יקיר משי', date: '-5d', meters: 18, status: 'שולם' },
-        { id: 'j5', tailor: 't1', desc: 'קטיפה – ניסים בורדה', date: '-8d', meters: 20, status: 'שולם' },
+        { id: 'j4', tailor: 't4', desc: 'וואל – יקיר', date: '-5d', meters: 18, status: 'שולם' },
+        { id: 'j5', tailor: 't1', desc: 'קטיפה – ניסים', date: '-8d', meters: 20, status: 'שולם' },
         { id: 'j6', tailor: 't2', desc: 'פשתן – אפריים', date: '-10d', meters: 28, status: 'שולם' }
       ],
       hours: [
