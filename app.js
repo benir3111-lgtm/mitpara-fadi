@@ -159,6 +159,12 @@
       return clean;
     },
     async remove(tableId, id) {
+      // כל מה שנמחק נשמר קודם בסל המחזור, כדי שאפשר יהיה להחזיר אותו
+      const old = tableId !== '_trash' && (DB.rows[tableId] || []).find(r => r.id === id);
+      if (old && (T(tableId) || tableId === 'pads')) {
+        const { _sample, ...row } = old;
+        await api.save('_trash', { table: tableId, row, deletedAt: new Date().toISOString() });
+      }
       if (LIVE && !PREVIEW) { const { error } = await sb.from('records').delete().eq('id', id); if (error) throw error; }
       DB.rows[tableId] = (DB.rows[tableId] || []).filter(r => r.id !== id);
       if (!LIVE) Demo.persist();
@@ -760,7 +766,7 @@
     // אחר כך כל השאר (מכירות, תפירה, קניות, שעות, דפי פנקס), עם הקישורים לאנשים בענן
     for (const tid of Object.keys(s.rows)) {
       const t = BP.tables.find(x => x.id === tid);
-      if (t && isPeople(t)) continue;
+      if ((t && isPeople(t)) || tid === '_trash') continue;
       for (const r of (s.rows[tid] || []).filter(own)) {
         const row = { ...strip(r), id: uid() };
         for (const k of Object.keys(row)) if (typeof row[k] === 'string' && idMap[row[k]]) row[k] = idMap[row[k]];

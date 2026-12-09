@@ -185,7 +185,7 @@
       if (!p) return;
       try {
         await h.remove(TABLE, p.id); h.render();
-        h.toast(`דף מס׳ ${p.num} נמחק`, async () => { await h.save(TABLE, p); h.render(); });
+        h.toast(`דף מס׳ ${p.num} נמחק. אפשר להחזיר גם מסל המחזור`, async () => { await h.save(TABLE, p); const tr = (h.rows._trash || []).find(e => e.row && e.row.id === p.id); if (tr) await h.remove('_trash', tr.id); h.render(); });
       } catch (err) { h.toast('המחיקה נכשלה'); }
       return;
     }
