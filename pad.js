@@ -24,6 +24,7 @@
   const waNum = p => { let n = String(p || '').replace(/\D/g, ''); if (!n) return ''; if (n.startsWith('972')) return n; if (n.startsWith('0')) n = n.slice(1); return '972' + n; };
   // מצב העבודה של כל דף
   const STAGES = [{ v: 'נכנס לעבודה', c: 'var(--c-blue)' }, { v: 'בעבודה', c: 'var(--c-yellow)' }, { v: 'מוכן', c: 'var(--c-green)' }];
+  const tailorName = id => ((h.rows.tailors || []).find(x => x.id === id) || {}).name || '';
   const stageOf = d => STAGES.find(x => x.v === d.stage) || STAGES[0];
   // כמות הבד: סך הרוחב של כל החלונות × הפי, במטרים (מעוגל למעלה לעשירית)
   const calcQty = d => { const p = parseFloat(d.p); const w = (d.rows || []).reduce((t, r) => t + (parseFloat(r.w) || 0), 0); return p > 0 && w > 0 ? String(Math.ceil(w * p / 10) / 10) : ''; };
@@ -67,7 +68,7 @@
       <section class="section"><div class="section__head"><h2>הדפים בפנקס</h2></div>
         <div class="list">${list.length ? list.map(p => `<div class="item-row"><a class="item" href="#/x/pad?c=${esc(cid)}&id=${esc(p.id)}">
           <span class="item__av" style="font-size:14px;font-weight:800">${esc(p.num)}</span>
-          <span class="item__main"><b>דף מס׳ ${esc(p.num)}</b><small>${esc(fmtDate(p.date))}${p.fabricType ? ' · ' + esc(p.fabricType) : ''}${p.rows ? ' · ' + p.rows.filter(r => r.h || r.w).length + ' חלונות' : ''}</small></span>
+          <span class="item__main"><b>דף מס׳ ${esc(p.num)}</b><small>${esc(fmtDate(p.date))}${p.fabricType ? ' · ' + esc(p.fabricType) : ''}${p.rows ? ' · ' + p.rows.filter(r => r.h || r.w).length + ' חלונות' : ''}${tailorName(p.tailorId) ? ' · ' + esc(tailorName(p.tailorId)) : ''}</small></span>
           <span class="item__end"><small style="color:${stageOf(p).c};font-weight:800">${stageOf(p).v}</small>${p.sentAt ? '<small style="color:var(--muted)">נשלח</small>' : ''}</span></a>
           <div class="item-row__btns"><button type="button" class="icon-btn contact-btn" data-pad-rm="${esc(p.id)}" aria-label="מחיקת דף ${esc(p.num)}" style="color:var(--muted)">${h.icon('trash')}</button></div></div>`).join('')
           : `<div class="empty"><b>הפנקס ריק</b>לוחצים על "דף חדש" כדי למלא את הדף הראשון של ${esc(custName(cid))}.</div>`}</div></section>
@@ -92,6 +93,7 @@
         .fp .steif{flex:1 1 0;min-width:0;justify-content:center;height:48px;font-size:18px}
         .fp .stage{flex:1 1 0;min-width:0;justify-content:center;height:48px;font-size:15px;padding:0 6px;white-space:nowrap}
         .fp .stage.on{background:var(--sc);border-color:var(--sc);color:#fff}
+        .fp .tailor{flex:1 1 calc(50% - 8px);min-width:0;justify-content:center;height:48px;font-size:16px}
         .fp .qhint{display:block;margin-top:6px;font-size:14px;color:var(--muted)}
         .fp .win{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) 72px;gap:6px;align-items:center}
         .fp .winbox{padding:6px 0}
@@ -118,6 +120,8 @@
 
         <section class="card set"><h3>מצב העבודה</h3>
           <div class="opts">${STAGES.map(x => chip('stage', x.v, x.v, stageOf(d).v === x.v, 'stage').replace('<button ', `<button style="--sc:${x.c}" `)).join('')}</div>
+          <h3 style="margin-top:18px">מי תופר</h3>
+          <div class="opts">${(h.rows.tailors || []).map(t => chip('tailorId', t.id, esc(t.name || ''), d.tailorId === t.id, 'tailor')).join('') || '<p class="muted" style="margin:0">עוד אין תופרים ברשימה.</p>'}</div>
         </section>
 
         <section class="card set"><h3>סוג הקפל</h3>
@@ -232,6 +236,7 @@
   function message(d) {
     const L = [`*הזמנת עבודה מס׳ ${d.num}* · ${biz()}`];
     L.push(`לקוח: ${custName(d.customerId)}`);
+    if (tailorName(d.tailorId)) L.push(`תופר: ${tailorName(d.tailorId)}`);
     if (d.date) L.push(`תאריך: ${fmtDate(d.date)}`);
     if (d.extra) L.push(d.extra);
     if (d.pleat) L.push(`קפל: ${d.pleat}`);
@@ -381,6 +386,7 @@
       const cid = a.getAttribute('href').split('/')[3];
       btns.insertAdjacentHTML('afterbegin', `<a class="chip-btn contact-add" data-pad-open href="#/x/pad?c=${esc(cid)}" aria-label="פנקס הזמנות">${h.icon('file')}פנקס</a>`);
     });
+    homeWork(root);
     const m = (location.hash || '').match(/^#\/t\/customers\/([^/?]+)$/);
     if (m && cust(m[1]) && !root.querySelector('.pad-card')) {
       const anchor = root.querySelector('.actions');
@@ -392,6 +398,23 @@
         anchor.after(sec);
       }
     }
+  }
+  // דף הבית: כל הדפים שעוד לא מוכנים, מכל הלקוחות
+  function homeWork(root) {
+    const hs = location.hash;
+    if ((hs && hs !== '#/' && hs !== '#') || root.querySelector('[data-pad-home]')) return;
+    const open = pages().filter(p => stageOf(p).v !== 'מוכן' && cust(p.customerId))
+      .sort((a, b) => STAGES.indexOf(stageOf(b)) - STAGES.indexOf(stageOf(a)) || String(a.date).localeCompare(String(b.date)));
+    const sec = document.createElement('section');
+    sec.className = 'section'; sec.setAttribute('data-pad-home', '');
+    sec.innerHTML = `<div class="section__head"><h2>בעבודה עכשיו (${open.length})</h2></div>
+      <div class="list">${open.length ? open.map(p => `<a class="item" href="#/x/pad?c=${esc(p.customerId)}&id=${esc(p.id)}">
+        <span class="item__av" style="font-size:14px;font-weight:800">${esc(p.num)}</span>
+        <span class="item__main"><b>${esc(custName(p.customerId))} · דף ${esc(p.num)}</b><small>${tailorName(p.tailorId) ? esc(tailorName(p.tailorId)) : 'עוד לא שויך לתופר'}${p.qty ? ' · ' + esc(qtyTxt(p.qty)) : ''}</small></span>
+        <span class="item__end"><small style="color:${stageOf(p).c};font-weight:800">${stageOf(p).v}</small></span></a>`).join('')
+        : '<div class="empty"><b>אין דפים פתוחים</b>כל הדפים בפנקסים מוכנים.</div>'}</div>`;
+    const anchor = root.querySelector('[data-bal-link]') || root.querySelector('.kpis');
+    anchor ? anchor.after(sec) : root.append(sec);
   }
   new MutationObserver(decorate).observe(app, { childList: true });
   window.addEventListener('hashchange', () => setTimeout(decorate, 0));
