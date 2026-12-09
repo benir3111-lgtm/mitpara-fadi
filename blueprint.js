@@ -32,9 +32,15 @@
       // ---------- חלק 3: לקוחות ----------
       {
         id: 'sales', label: 'מכירות', item: 'מכירה', gender: 'f', icon: 'star',
-        title: 'customer', subtitle: 'desc', status: 'status', date: 'date', money: 'total',
+        title: 'customer', subtitle: 'desc', status: 'stage', status2: 'status', date: 'date', money: 'total',
+        board: true,                     // לוח עמודות לפי שלב העבודה
         fields: [
           { id: 'customer', label: 'לקוח', type: 'relation', table: 'customers', required: true },
+          { id: 'stage', label: 'שלב בעבודה', type: 'status', options: [
+            { v: 'נכנס לעבודה', color: 'blue' },
+            { v: 'בעבודה', color: 'yellow' },
+            { v: 'מוכן', color: 'green', done: true }
+          ] },
           { id: 'desc', label: 'מה נמכר', type: 'text' },
           { id: 'date', label: 'תאריך', type: 'date', required: true },
           { id: 'meters', label: 'כמה מטר', type: 'number', required: true },
@@ -169,6 +175,7 @@
     automations: [
       { label: 'סכום כל שורה מחושב לבד: מטרים כפול מחיר, פלוס תפירה וביטנה', status: 'פעיל' },
       { label: 'תעריף התופר, העובד והלקוח נכנס לבד כשלא כותבים מחיר', status: 'פעיל' },
+      { label: 'לוח עבודה למכירות: נכנס לעבודה, בעבודה, מוכן', status: 'פעיל' },
       { label: 'מסך חשבונות: כמה חייבים לכל ספק, תופר ועובד, וכמה כל לקוח חייב', status: 'פעיל' },
       { label: 'רווח החודש: מכירות פחות בד, תפירה ושעות', status: 'פעיל' }
     ],
@@ -232,12 +239,12 @@
         { id: 'h6', worker: 'w3', date: '-3d', hrs: 8, status: 'שולם' }
       ],
       sales: [
-        { id: 'x1', customer: 'c1', desc: 'וילונות קטיפה לסלון', date: '-1d', meters: 24, fabricPrice: 70, lining: true, status: 'לא שולם' },
-        { id: 'x2', customer: 'c3', desc: 'וילונות לחדרי שינה', date: '-2d', meters: 36, fabricPrice: 55, lining: false, status: 'שולם חלקית', paid: 2000 },
-        { id: 'x3', customer: 'c5', desc: 'בלאקאאוט למשרד', date: '-4d', meters: 30, fabricPrice: 50, lining: false, status: 'לא שולם' },
-        { id: 'x4', customer: 'c6', desc: 'וואל לבן', date: '-5d', meters: 18, fabricPrice: 40, lining: false, status: 'שולם' },
-        { id: 'x5', customer: 'c4', desc: 'קטיפה כחולה עם ביטנה', date: '-8d', meters: 20, fabricPrice: 75, lining: true, status: 'שולם' },
-        { id: 'x6', customer: 'c2', desc: 'פשתן לבן', date: '-10d', meters: 28, fabricPrice: 60, lining: true, status: 'שולם חלקית', paid: 1500 }
+        { id: 'x1', stage: 'בעבודה', customer: 'c1', desc: 'וילונות קטיפה לסלון', date: '-1d', meters: 24, fabricPrice: 70, lining: true, status: 'לא שולם' },
+        { id: 'x2', stage: 'נכנס לעבודה', customer: 'c3', desc: 'וילונות לחדרי שינה', date: '-2d', meters: 36, fabricPrice: 55, lining: false, status: 'שולם חלקית', paid: 2000 },
+        { id: 'x3', stage: 'בעבודה', customer: 'c5', desc: 'בלאקאאוט למשרד', date: '-4d', meters: 30, fabricPrice: 50, lining: false, status: 'לא שולם' },
+        { id: 'x4', stage: 'מוכן', customer: 'c6', desc: 'וואל לבן', date: '-5d', meters: 18, fabricPrice: 40, lining: false, status: 'שולם' },
+        { id: 'x5', stage: 'מוכן', customer: 'c4', desc: 'קטיפה כחולה עם ביטנה', date: '-8d', meters: 20, fabricPrice: 75, lining: true, status: 'שולם' },
+        { id: 'x6', stage: 'מוכן', customer: 'c2', desc: 'פשתן לבן', date: '-10d', meters: 28, fabricPrice: 60, lining: true, status: 'שולם חלקית', paid: 1500 }
       ]
     }
   };

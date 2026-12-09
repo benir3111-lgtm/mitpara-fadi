@@ -143,7 +143,7 @@
       const clean = { ...row, updated_at: now };
       if (!clean.id) clean.id = uid();
       if (!existing) clean.created_at = clean.created_at || now;
-      if (LIVE) {
+      if (LIVE && !PREVIEW) {
         const { id, created_at, updated_at, _sample, ...data } = clean;
         const { error } = await sb.from('records').upsert({ id, workspace_id: ws.id, table_name: tableId, data, updated_at: now });
         if (error) throw error;
@@ -153,7 +153,7 @@
       return clean;
     },
     async remove(tableId, id) {
-      if (LIVE) { const { error } = await sb.from('records').delete().eq('id', id); if (error) throw error; }
+      if (LIVE && !PREVIEW) { const { error } = await sb.from('records').delete().eq('id', id); if (error) throw error; }
       DB.rows[tableId] = (DB.rows[tableId] || []).filter(r => r.id !== id);
       if (!LIVE) Demo.persist();
     },
@@ -229,7 +229,7 @@
     return `<a class="item" href="#/t/${t.id}/${esc(r.id)}">
       ${compact ? '' : `<span class="item__av">${av}</span>`}
       <span class="item__main"><b>${esc(titleOf(t, r))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${compact && when ? `<small>${esc(when)}</small>` : ''}</span>
-      <span class="item__end">${!compact && sf ? statusChip(sf, r[sf.id]) : ''}${mf && r[mf.id] ? `<span class="money ltr">${esc(money(r[mf.id]))}</span>` : ''}${!compact && when ? `<small style="${late ? 'color:var(--c-red)' : ''}">${esc(when)}</small>` : ''}</span>
+      <span class="item__end">${!compact && sf ? statusChip(sf, r[sf.id]) : ''}${!compact && t.status2 && r[t.status2] ? statusChip(F(t, t.status2), r[t.status2]) : ''}${mf && r[mf.id] ? `<span class="money ltr">${esc(money(r[mf.id]))}</span>` : ''}${!compact && when ? `<small style="${late ? 'color:var(--c-red)' : ''}">${esc(when)}</small>` : ''}</span>
     </a>`;
   }
 
@@ -362,13 +362,14 @@
     if (phone) { actions.push(`<a class="action" href="tel:+${intl(phone)}">${icon('phone')}חיוג</a>`); actions.push(`<a class="action action--wa" href="https://wa.me/${intl(phone)}" target="_blank" rel="noopener">${icon('chat')}וואטסאפ</a>`); }
     if (email) actions.push(`<a class="action" href="mailto:${esc(r[email.id])}">${icon('mail')}מייל</a>`);
     actions.push(`<a class="action" href="#/t/${t.id}/${esc(r.id)}/edit">${icon('edit')}עריכה</a>`);
-    const shown = t.fields.filter(f => f.id !== t.title && f.id !== (sf && sf.id) && r[f.id] !== '' && r[f.id] != null);
+    const shown = t.fields.filter(f => f.id !== t.title && f.id !== (sf && sf.id) && f.id !== t.status2 && r[f.id] !== '' && r[f.id] != null);
     const related = BP.tables.flatMap(ot => ot.fields.filter(f => f.type === 'relation' && f.table === t.id).map(f => ({ ot, f })));
     return `${topHtml(t.item, '', `#/t/${t.id}`)}
       <section class="card detail-hero">
         <h2>${esc(titleOf(t, r))}</h2>
         ${t.subtitle && r[t.subtitle] ? `<p>${esc(display(t, F(t, t.subtitle), r[t.subtitle]))}</p>` : ''}
         ${sf ? `<div class="statuses">${optList(sf).map(o => `<button style="--c:var(--c-${o.color || 'gray'})" class="${r[sf.id] === o.v ? 'on' : ''}" data-set-status="${esc(o.v)}" data-t="${t.id}" data-id="${esc(r.id)}">${esc(o.v)}</button>`).join('')}</div>` : ''}
+        ${t.status2 ? (s2 => `<small class="muted" style="display:block;margin-top:12px">${esc(s2.label)}</small><div class="statuses">${optList(s2).map(o => `<button style="--c:var(--c-${o.color || 'gray'})" class="${r[s2.id] === o.v ? 'on' : ''}" data-set-status="${esc(o.v)}" data-sf="${s2.id}" data-t="${t.id}" data-id="${esc(r.id)}">${esc(o.v)}</button>`).join('')}</div>`)(F(t, t.status2)) : ''}
       </section>
       <div class="actions">${actions.join('')}</div>
       ${shown.length ? `<dl class="card fields">${shown.map(f => `<div><dt>${esc(f.label)}</dt><dd class="${f.type === 'longtext' ? 'long' : ''}">${f.type === 'photo' ? `<img src="${esc(r[f.id])}" alt="">` : f.type === 'phone' || f.type === 'email' || f.type === 'money' ? `<span class="ltr">${esc(display(t, f, r[f.id]))}</span>` : esc(display(t, f, r[f.id]))}</dd></div>`).join('')}</dl>` : ''}
@@ -384,6 +385,8 @@
       params.forEach((v, k) => { values[k] = v; });
       const sf = statusField(t);
       if (sf && !values[sf.id]) values[sf.id] = optList(sf)[0]?.v;
+      const s2 = t.status2 ? F(t, t.status2) : null;
+      if (s2 && !values[s2.id]) values[s2.id] = optList(s2)[0]?.v;
     }
     return `${topHtml(r ? `עריכת ${t.item}` : `${t.item} ${/ה$/.test(t.item) ? 'חדשה' : 'חדש'}`, '', r ? `#/t/${t.id}/${esc(r.id)}` : `#/t/${t.id}`)}
       <form class="form" data-form="${t.id}" data-id="${r ? esc(r.id) : ''}" novalidate>
@@ -527,7 +530,7 @@
     if (d.mode) { ui.mode[d.mode] = d.v; render(); return; }
     if (d.setStatus) {
       const t = T(d.t); const r = DB.rows[t.id].find(x => x.id === d.id); const sf = statusField(t);
-      try { await api.save(t.id, { ...r, [sf.id]: d.setStatus }); render(); toast(`עודכן: ${d.setStatus}`); } catch (err) { toast(err.message || 'העדכון נכשל'); }
+      try { await api.save(t.id, { ...r, [d.sf || sf.id]: d.setStatus }); render(); toast(`עודכן: ${d.setStatus}`); } catch (err) { toast(err.message || 'העדכון נכשל'); }
       return;
     }
     if (d.delete) {
