@@ -171,7 +171,13 @@
     },
     async saveSettings(patch) {
       Object.assign(DB.settings, patch);
-      if (LIVE) { const { error } = await sb.from('workspaces').update({ settings: DB.settings }).eq('id', ws.id); if (error) throw error; }
+      if (LIVE && !PREVIEW) {
+        // כניסה בלי סיסמה לא יכולה לשנות את הגדרות העסק עצמו, לכן הסגנון, הצבע והשמות נשמרים כרשומה של המערכת
+        const keep = { ...DB.settings }; delete keep.app; delete keep.openAccess;
+        if (!SETTINGS_ID) SETTINGS_ID = uid();
+        const { error } = await sb.from('records').upsert({ id: SETTINGS_ID, workspace_id: ws.id, table_name: '_settings', data: keep, updated_at: new Date().toISOString() });
+        if (error) throw error;
+      }
       else Demo.persist();
     },
     async uploadPhoto(file) {
@@ -694,6 +700,7 @@
         : 'לא הצלחנו לשלוח. בדוק את המייל ונסה שוב.';
     });
   }
+  let SETTINGS_ID = null;
   async function loadLive() {
     // באותו ענן יש גם מערכות אחרות: עובדים רק בעסק שמסומן למערכת הזו (settings.app)
     const q = () => sb.from('members').select('role, workspace:workspaces(id, name, settings)');
@@ -724,7 +731,10 @@
     if (error) throw error;
     DB.rows = {};
     for (const t of BP.tables) DB.rows[t.id] = [];
-    for (const r of recs) (DB.rows[r.table_name] || (DB.rows[r.table_name] = [])).push({ ...r.data, id: r.id, created_at: r.created_at, updated_at: r.updated_at });
+    for (const r of recs) {
+      if (r.table_name === '_settings') { SETTINGS_ID = r.id; Object.assign(DB.settings, r.data || {}, { app: ws.settings?.app, openAccess: ws.settings?.openAccess }); continue; }
+      (DB.rows[r.table_name] || (DB.rows[r.table_name] = [])).push({ ...r.data, id: r.id, created_at: r.created_at, updated_at: r.updated_at });
+    }
   }
   // בכניסה הראשונה: רק השמות של הספקים, התופרים, העובדים והלקוחות (בלי מחירים לדוגמה)
   async function seedLive() {
