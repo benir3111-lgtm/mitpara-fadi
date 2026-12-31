@@ -11,6 +11,11 @@
     { v: 'שולם', color: 'green', done: true }
   ];
   const paidField = { id: 'paid', label: 'שולם עד עכשיו (בתשלום חלקי)', type: 'money' };
+  const fixStage = { id: 'stage', label: 'מצב התיקון', type: 'status', options: [
+    { v: 'פתוח', color: 'red' },
+    { v: 'בתיקון', color: 'yellow' },
+    { v: 'תוקן', color: 'green', done: true }
+  ] };
 
   window.BLUEPRINT = {
     id: 'mitpara-fadi',
@@ -28,8 +33,8 @@
 
     // התפריט למטה: שלושת החלקים של המתפרה. כל חלק הוא מסך עם הרשימות והחשבון שלו (custom.js)
     nav: [
-      { view: 'clients', label: 'לקוחות', icon: 'users', tables: ['customers', 'sales'] },
-      { view: 'staff', label: 'עובדים', icon: 'wrench', tables: ['tailors', 'workers', 'sewing', 'hours'] },
+      { view: 'clients', label: 'לקוחות', icon: 'users', tables: ['customers', 'sales', 'clientFixes'] },
+      { view: 'staff', label: 'עובדים', icon: 'wrench', tables: ['tailors', 'workers', 'sewing', 'hours', 'staffFixes'] },
       { view: 'vendors', label: 'ספקים', icon: 'box', tables: ['suppliers', 'purchases'] }
     ],
 
@@ -67,6 +72,43 @@
           const sew = num(out.sewPrice ?? r.sewPrice), lin = r.lining ? num(out.liningPrice ?? r.liningPrice) : 0;
           out.total = Math.round(num(r.meters) * (num(r.fabricPrice) + sew + lin));
           return out;
+        }
+      },
+      // ---------- תיקונים: טעויות של הלקוח ----------
+      {
+        id: 'clientFixes', label: 'טעויות לקוח', item: 'טעות של לקוח', gender: 'f', icon: 'alert',
+        title: 'customer', subtitle: 'desc', status: 'stage', status2: 'status', date: 'date', money: 'total',
+        fields: [
+          { id: 'customer', label: 'לקוח', type: 'relation', table: 'customers', required: true },
+          { id: 'desc', label: 'מה קרה (למשל: נתן מידה לא נכונה)', type: 'text', required: true },
+          { id: 'date', label: 'תאריך', type: 'date', required: true },
+          fixStage,
+          { id: 'meters', label: 'כמה מטר צריך לתקן', type: 'number' },
+          { id: 'total', label: 'כמה לחייב את הלקוח על התיקון', type: 'money' },
+          { id: 'status', label: 'תשלום', type: 'status', options: payStatus },
+          paidField,
+          { id: 'notes', label: 'הערות', type: 'longtext' }
+        ]
+      },
+      // ---------- תיקונים: טעויות של העובדים ----------
+      {
+        id: 'staffFixes', label: 'טעויות עובדים', item: 'טעות של עובד', gender: 'f', icon: 'alert',
+        title: 'who', subtitle: 'desc', status: 'stage', date: 'date', money: 'cost',
+        fields: [
+          { id: 'tailor', label: 'תופר (אם הטעות של תופר)', type: 'relation', table: 'tailors' },
+          { id: 'worker', label: 'עובד (אם הטעות של עובד)', type: 'relation', table: 'workers' },
+          { id: 'who', label: 'מי טעה', type: 'text', calc: true },
+          { id: 'desc', label: 'מה קרה (למשל: חתך קצר מדי)', type: 'text', required: true },
+          { id: 'customer', label: 'אצל איזה לקוח', type: 'relation', table: 'customers' },
+          { id: 'date', label: 'תאריך', type: 'date', required: true },
+          fixStage,
+          { id: 'meters', label: 'כמה מטר בד הלך לפח', type: 'number' },
+          { id: 'cost', label: 'כמה עלתה הטעות (בד ועבודה)', type: 'money' },
+          { id: 'notes', label: 'הערות', type: 'longtext' }
+        ],
+        compute(r, rows) {
+          const names = [find(rows, 'tailors', r.tailor).name, find(rows, 'workers', r.worker).name].filter(Boolean);
+          return { who: names.join(' + ') || 'לא צוין' };
         }
       },
       // ---------- חלק 2: תופרים ----------
@@ -186,7 +228,8 @@
       { label: 'תעריף התופר, העובד והלקוח נכנס לבד כשלא כותבים מחיר', status: 'פעיל' },
       { label: 'לוח עבודה למכירות: נכנס לעבודה, בעבודה, מוכן', status: 'פעיל' },
       { label: 'מסך חשבונות: כמה חייבים לכל ספק, תופר ועובד, וכמה כל לקוח חייב', status: 'פעיל' },
-      { label: 'רווח החודש: מכירות פחות בד, תפירה ושעות', status: 'פעיל' }
+      { label: 'רווח החודש: מכירות פחות בד, תפירה ושעות', status: 'פעיל' },
+      { label: 'תיקונים: טעויות של לקוח (נכנסות לחוב של הלקוח) וטעויות של עובדים (כמה עלו)', status: 'פעיל' }
     ],
 
     publicForms: [],
@@ -246,6 +289,14 @@
         { id: 'h4', worker: 'w1', date: '-2d', hrs: 9, status: 'לא שולם' },
         { id: 'h5', worker: 'w2', date: '-2d', hrs: 8, status: 'שולם' },
         { id: 'h6', worker: 'w3', date: '-3d', hrs: 8, status: 'שולם' }
+      ],
+      clientFixes: [
+        { id: 'f1', customer: 'c3', desc: 'נתן רוחב חלון לא נכון', date: '-2d', stage: 'בתיקון', meters: 4, total: 200, status: 'לא שולם' },
+        { id: 'f2', customer: 'c6', desc: 'ביקש לקצר אחרי ההתקנה', date: '-6d', stage: 'תוקן', meters: 3, total: 120, status: 'שולם' }
+      ],
+      staffFixes: [
+        { id: 'e1', tailor: 't2', customer: 'c1', desc: 'תפר עקום בשוליים', date: '-1d', stage: 'פתוח', meters: 0, cost: 60 },
+        { id: 'e2', worker: 'w3', customer: 'c5', desc: 'חתך קצר מדי', date: '-4d', stage: 'תוקן', meters: 3, cost: 150 }
       ],
       sales: [
         { id: 'x1', stage: 'בעבודה', customer: 'c1', desc: 'וילונות קטיפה לסלון', date: '-1d', meters: 24, fabricPrice: 70, lining: true, status: 'לא שולם' },

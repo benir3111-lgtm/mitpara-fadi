@@ -10,7 +10,7 @@
   const thisMonth = r => { const d = new Date(r.date || r.created_at); const n = new Date(); return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear(); };
 
   const GROUPS = [
-    { title: 'לקוחות חייבים לך', table: 'sales', by: 'customer', people: 'customers', sign: 'in' },
+    { title: 'לקוחות חייבים לך', table: ['sales', 'clientFixes'], by: 'customer', people: 'customers', sign: 'in' },
     { title: 'אתה חייב לספקים', table: 'purchases', by: 'supplier', people: 'suppliers', sign: 'out' },
     { title: 'אתה חייב לתופרים', table: 'sewing', by: 'tailor', people: 'tailors', sign: 'out' },
     { title: 'אתה חייב לעובדים', table: 'hours', by: 'worker', people: 'workers', sign: 'out' }
@@ -20,7 +20,7 @@
   function groupBlock(gr, h) {
     const rows = id => h.rows[id] || [];
     const per = {};
-    rows(gr.table).forEach(r => { const o = open(r); if (o > 0) per[r[gr.by]] = (per[r[gr.by]] || 0) + o; });
+    [].concat(gr.table).flatMap(rows).forEach(r => { const o = open(r); if (o > 0) per[r[gr.by]] = (per[r[gr.by]] || 0) + o; });
     const people = rows(gr.people).map(p => ({ p, sum: per[p.id] || 0 })).sort((a, b) => b.sum - a.sum);
     const total = people.reduce((a, x) => a + x.sum, 0);
     const list = people.map(({ p, sum }) => h.contactRow(T(gr.people), p, `<a class="item" href="#/t/${gr.people}/${h.esc(p.id)}">
@@ -34,7 +34,7 @@
   LazyApp.view('balances', (params, h) => {
     const rows = id => h.rows[id] || [];
     const sumMonth = id => rows(id).filter(thisMonth).reduce((a, r) => a + num(r.total), 0);
-    const sales = sumMonth('sales'), costs = sumMonth('purchases') + sumMonth('sewing') + sumMonth('hours');
+    const sales = sumMonth('sales') + sumMonth('clientFixes'), costs = sumMonth('purchases') + sumMonth('sewing') + sumMonth('hours');
     const profit = sales - costs;
     const blocks = GROUPS.map(gr => groupBlock(gr, h).html).join('');
     return `${h.top('חשבונות', 'מי חייב למי, ומה נשאר בכיס', '#/')}
@@ -43,7 +43,7 @@
         <div class="kpi"><b class="ltr">${h.money(sales) || '₪0'}</b><span>מכירות ב${h.esc(monthName())}</span></div>
         <div class="kpi"><b class="ltr">${h.money(costs) || '₪0'}</b><span>הוצאות ב${h.esc(monthName())}</span></div>
       </div>
-      <p class="muted" style="margin:6px 4px 0">רווח = מכירות, פחות קניות בד, תפירה ושעות עבודה של החודש.</p>
+      <p class="muted" style="margin:6px 4px 0">רווח = מכירות ותיקונים שחויבו, פחות קניות בד, תפירה ושעות עבודה של החודש.</p>
       ${blocks}`;
   });
 
@@ -65,17 +65,17 @@
       <div class="quick">${o.add.map(id => `<a class="chip-btn" href="#/t/${id}/new">${h.icon('plus')}${h.esc(T(id).item)}</a>`).join('')}</div>
       <section class="section"><div class="section__head"><h2>הרשימות</h2></div><div class="list">${o.lists.map(tile).join('')}</div></section>
       ${groups.map(g => g.html).join('')}
-      <a class="fab" href="#/t/${o.add[0]}/new">${h.icon('plus')}${h.esc(T(o.add[0]).item)} ${/ה$/.test(T(o.add[0]).item) ? 'חדשה' : 'חדש'}</a>`;
+      <a class="fab" href="#/t/${o.add[0]}/new">${h.icon('plus')}${h.esc(T(o.add[0]).item)} ${(T(o.add[0]).gender === 'f' || /ה$/.test(T(o.add[0]).item)) ? 'חדשה' : 'חדש'}</a>`;
   }
   LazyApp.view('clients', (p, h) => hub(h, {
     title: 'לקוחות', sub: 'מכירות ומי חייב לך',
-    month: ['sales'], monthLabel: 'מכירות', openLabel: 'לקוחות חייבים לך',
-    add: ['sales', 'customers'], lists: ['sales', 'customers'], groups: [GROUPS[0]]
+    month: ['sales', 'clientFixes'], monthLabel: 'מכירות ותיקונים', openLabel: 'לקוחות חייבים לך',
+    add: ['sales', 'clientFixes', 'customers'], lists: ['sales', 'clientFixes', 'customers'], groups: [GROUPS[0]]
   }));
   LazyApp.view('staff', (p, h) => hub(h, {
     title: 'עובדים', sub: 'תופרים לפי מטר, עובדים לפי שעה',
     month: ['sewing', 'hours'], monthLabel: 'תפירה ושעות', openLabel: 'אתה חייב להם',
-    add: ['sewing', 'hours', 'tailors', 'workers'], lists: ['sewing', 'hours', 'tailors', 'workers'], groups: [GROUPS[2], GROUPS[3]]
+    add: ['sewing', 'hours', 'staffFixes', 'tailors', 'workers'], lists: ['sewing', 'hours', 'staffFixes', 'tailors', 'workers'], groups: [GROUPS[2], GROUPS[3]]
   }));
   LazyApp.view('vendors', (p, h) => hub(h, {
     title: 'ספקים', sub: 'קניות בד ומה נשאר לשלם',
@@ -122,7 +122,7 @@
       `לקוח: ${c.name || ''}`,
       `נכון ל-${dateTxt(new Date())}`,
       '',
-      ...openSales.map(r => `• ${dateTxt(r.date)}${r.desc ? ' – ' + r.desc : ''}: ${num(r.meters)} מ׳, ${nis(r.total)}${r.status === 'שולם חלקית' ? ` (נשאר ${nis(remain(r))})` : ''}`),
+      ...openSales.map(r => `• ${dateTxt(r.date)}${r.desc ? ' – ' + r.desc : ''}: ${num(r.meters) ? num(r.meters) + ' מ׳, ' : ''}${nis(r.total)}${r.status === 'שולם חלקית' ? ` (נשאר ${nis(remain(r))})` : ''}`),
       '',
       `*סה״כ לתשלום: ${nis(total)}*`,
       '',
@@ -156,7 +156,8 @@
     } else {
       const c = custs.find(x => x.id === m[2]);
       if (!c) return;
-      const sales = (h.rows.sales || []).filter(x => x.customer === c.id);
+      const fixes = (h.rows.clientFixes || []).filter(x => x.customer === c.id).map(x => ({ ...x, desc: 'תיקון: ' + (x.desc || '') }));
+      const sales = (h.rows.sales || []).filter(x => x.customer === c.id).concat(fixes);
       if (!sales.some(r => remain(r) > 0)) return;
       btn = waButton('חשבון מסכם', c.phone, customerText(c, sales));
     }

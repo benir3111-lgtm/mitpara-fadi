@@ -34,6 +34,7 @@
 
   // ---------- אייקונים ----------
   const ICONS = {
+    alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.01"/>',
     home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.2 14.6A6.5 6.5 0 0 1 21.5 20"/>',
     wrench: '<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.5-2.5z"/>',
@@ -294,7 +295,7 @@
       <div class="top__title"><h1>${esc(title)}</h1>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
       ${back ? '' : `<a class="avatar" href="#/settings" aria-label="הגדרות">${esc(initials(DB.settings.owner || BP.owner || 'א'))}</a>`}
     </header>`;
-  const fabHtml = t => t ? `<a class="fab" href="#/t/${t.id}/new">${icon('plus')}${esc(t.item)} חדש${/ה$/.test(t.item) ? 'ה' : ''}</a>` : '';
+  const fabHtml = t => t ? `<a class="fab" href="#/t/${t.id}/new">${icon('plus')}${esc(t.item)} חדש${(t.gender === 'f' || /ה$/.test(t.item)) ? 'ה' : ''}</a>` : '';
 
   // ---------- מסכים ----------
   const views = {};
@@ -427,7 +428,7 @@
       const s2 = t.status2 ? F(t, t.status2) : null;
       if (s2 && !values[s2.id]) values[s2.id] = optList(s2)[0]?.v;
     }
-    return `${topHtml(r ? `עריכת ${t.item}` : `${t.item} ${/ה$/.test(t.item) ? 'חדשה' : 'חדש'}`, '', r ? `#/t/${t.id}/${esc(r.id)}` : `#/t/${t.id}`)}
+    return `${topHtml(r ? `עריכת ${t.item}` : `${t.item} ${(t.gender === 'f' || /ה$/.test(t.item)) ? 'חדשה' : 'חדש'}`, '', r ? `#/t/${t.id}/${esc(r.id)}` : `#/t/${t.id}`)}
       <form class="form" data-form="${t.id}" data-id="${r ? esc(r.id) : ''}" novalidate>
         ${t.fields.filter(f => !f.calc).map(f => fieldHtml(f, values[f.id])).join('')}
         <div style="height:70px"></div>
