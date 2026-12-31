@@ -70,13 +70,35 @@
   LazyApp.view('clients', (p, h) => hub(h, {
     title: 'לקוחות', sub: 'מכירות ומי חייב לך',
     month: ['sales', 'clientFixes'], monthLabel: 'מכירות ותיקונים', openLabel: 'לקוחות חייבים לך',
-    add: ['sales', 'clientFixes', 'customers'], lists: ['sales', 'clientFixes', 'customers'], groups: [GROUPS[0]]
+    add: ['sales', 'customers'], lists: ['sales', 'clientFixes', 'customers'], groups: [GROUPS[0]]
   }));
   LazyApp.view('staff', (p, h) => hub(h, {
     title: 'עובדים', sub: 'תופרים לפי מטר, עובדים לפי שעה',
     month: ['sewing', 'hours'], monthLabel: 'תפירה ושעות', openLabel: 'אתה חייב להם',
-    add: ['sewing', 'hours', 'staffFixes', 'tailors', 'workers'], lists: ['sewing', 'hours', 'staffFixes', 'tailors', 'workers'], groups: [GROUPS[2], GROUPS[3]]
+    add: ['sewing', 'hours', 'tailors', 'workers'], lists: ['sewing', 'hours', 'tailors', 'workers'], groups: [GROUPS[2], GROUPS[3]]
   }));
+  // ---------- בועת תיקונים: טעויות לקוח וטעויות עובדים במקום אחד ----------
+  LazyApp.view('fixes', (p, h) => {
+    const rows = id => h.rows[id] || [];
+    const sumMonth = id => rows(id).filter(thisMonth).reduce((a, r) => a + num(id === 'staffFixes' ? r.cost : r.total), 0);
+    const openCount = rows('clientFixes').concat(rows('staffFixes')).filter(r => r.stage !== 'תוקן').length;
+    const line = (id, r) => h.itemHtml(T(id), r);
+    const block = (id, title) => {
+      const list = rows(id).slice().sort((a, b) => new Date(b.date || b.created_at) - new Date(a.date || a.created_at));
+      return `<section class="section"><div class="section__head"><h2>${h.esc(title)}</h2><a class="muted" href="#/t/${id}">הכל (${list.length})</a></div>
+        <div class="list">${list.slice(0, 8).map(r => line(id, r)).join('') || `<div class="empty">עוד אין ${h.esc(T(id).label)}</div>`}</div></section>`;
+    };
+    return `${h.top('תיקונים', 'טעויות של לקוחות ושל העובדים')}
+      <div class="kpis">
+        <div class="kpi"><b class="ltr">${openCount}</b><span>תיקונים פתוחים</span></div>
+        <div class="kpi"><b class="ltr">${h.money(sumMonth('clientFixes')) || '₪0'}</b><span>חויבו לקוחות ב${h.esc(monthName())}</span></div>
+        <div class="kpi"><b class="ltr">${h.money(sumMonth('staffFixes')) || '₪0'}</b><span>עלו טעויות עובדים ב${h.esc(monthName())}</span></div>
+      </div>
+      <div class="quick">${['clientFixes', 'staffFixes'].map(id => `<a class="chip-btn" href="#/t/${id}/new">${h.icon('plus')}${h.esc(T(id).item)}</a>`).join('')}</div>
+      ${block('clientFixes', 'טעויות לקוח')}
+      ${block('staffFixes', 'טעויות עובדים')}
+      <a class="fab" href="#/t/clientFixes/new">${h.icon('plus')}תיקון חדש</a>`;
+  });
   LazyApp.view('vendors', (p, h) => hub(h, {
     title: 'ספקים', sub: 'קניות בד ומה נשאר לשלם',
     month: ['purchases'], monthLabel: 'קניות בד', openLabel: 'אתה חייב לספקים',

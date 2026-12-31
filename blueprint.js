@@ -33,9 +33,10 @@
 
     // התפריט למטה: שלושת החלקים של המתפרה. כל חלק הוא מסך עם הרשימות והחשבון שלו (custom.js)
     nav: [
-      { view: 'clients', label: 'לקוחות', icon: 'users', tables: ['customers', 'sales', 'clientFixes'] },
-      { view: 'staff', label: 'עובדים', icon: 'wrench', tables: ['tailors', 'workers', 'sewing', 'hours', 'staffFixes'] },
-      { view: 'vendors', label: 'ספקים', icon: 'box', tables: ['suppliers', 'purchases'] }
+      { view: 'clients', label: 'לקוחות', icon: 'users', tables: ['customers', 'sales'] },
+      { view: 'staff', label: 'עובדים', icon: 'wrench', tables: ['tailors', 'workers', 'sewing', 'hours'] },
+      { view: 'vendors', label: 'ספקים', icon: 'box', tables: ['suppliers', 'purchases'] },
+      { view: 'fixes', label: 'תיקונים', icon: 'alert', tables: ['clientFixes', 'staffFixes'] }
     ],
 
     tables: [
